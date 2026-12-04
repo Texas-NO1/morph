@@ -32,6 +32,14 @@
         "maxWidth": 920,
         "children": [
           {
+            "type": "avatar",
+            "id": "hero-avatar",
+            "src": null,
+            "size": 112,
+            "shape": "circle",
+            "alt": "头像"
+          },
+          {
             "type": "text",
             "id": "brand",
             "text": "MORPH · 翔小弟",
