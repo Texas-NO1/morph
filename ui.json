@@ -1,18 +1,18 @@
 {
   "version": 1,
   "theme": {
-    "mode": "dark",
-    "accent": "#7c83ff",
-    "background": "#0f1115",
-    "surface": "#1a1d24",
-    "text": "#e6e8ee",
-    "muted": "#9aa4b2",
-    "border": "#2a2f38",
+    "mode": "light",
+    "accent": "#4f46e5",
+    "background": "#f5f6fb",
+    "surface": "#ffffff",
+    "text": "#171923",
+    "muted": "#667085",
+    "border": "#e4e7ec",
     "radius": 20,
     "fontScale": 1
   },
   "background": {
-    "color": "#0f1115",
+    "color": "#f5f6fb",
     "image": null,
     "overlay": 0.32,
     "blur": 0
