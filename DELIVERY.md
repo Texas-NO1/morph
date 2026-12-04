@@ -102,6 +102,7 @@ node --test test/schema.test.js test/auth.test.js test/security.test.js test/cha
 ## Git 历史（本地）
 
 ```text
+3937c91 feat: 登录前隐藏人设，首页改为通用 Agent 介绍，界面隐藏模型名
 5cca20a docs: 更新 v3 清新界面截图与交付说明
 019f1bc feat: 清新界面、登录下拉、人机密码与来源 IP 审计
 8473c3d docs: 更新交付包文件名
@@ -115,7 +116,7 @@ dde313b docs: 补充交付说明与最终界面截图
 - 每个 UI commit 只改 `ui.json`；上传头像时只额外加入被引用的素材。
 - 回滚是“读取目标版本 + 写回 + 新 commit”，不改写历史。
 - `data/`、`.env`、Cookie、日志、Edge profile 均未入库。
-- jp 上的 `/opt/morph` 是部署副本，v3 部署提交为 `ecd5fff`；本地仓库历史以上表为准。
+- jp 上的 `/opt/morph` 是部署副本，v4 部署提交为 `95d0cc6`；本地仓库历史以上表为准。
 
 ## 免费域名 / Cloudflare 结论
 
