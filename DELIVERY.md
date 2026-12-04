@@ -64,7 +64,9 @@ jp 生产验收（qodercli 1.1.106）：
 | 场景 | 结果 |
 | --- | --- |
 | 登录接口 / 状态接口 | 通过（翔哥身份、人设、模型 `qoder · qodercli`） |
-| 公网浏览器登录 / 默认界面 | 通过（Edge CDP，无 console 异常，三种头像均加载） |
+| 公网登录页 / 下拉默认人机 / 新标题 | 通过（HTTPS 隧道下 Edge CDP，无 console 异常） |
+| 人机 / `123456` 公网登录 | 通过（用户 人机，非管理员） |
+| 翔哥管理员读取审计 | 通过，记录真实公网 IP `117.147.56.40` |
 | “你能干嘛？” | 通过，原样返回“我是翔小弟，一个智能agent，大肥鱼能干的活我都能干。” |
 | “这个网页部署在哪个路径？” | 通过，qoder 从 runtime 回答 `/opt/morph` |
 | “在画面正中间加一个圆形头像” → 预览 → 应用 | 通过，commit `1fddf79`，只改 `ui.json` |
@@ -95,6 +97,7 @@ node --test test/schema.test.js test/auth.test.js test/security.test.js test/cha
 ## Git 历史（本地）
 
 ```text
+5cca20a docs: 更新 v3 清新界面截图与交付说明
 019f1bc feat: 清新界面、登录下拉、人机密码与来源 IP 审计
 8473c3d docs: 更新交付包文件名
 ba9c463 docs: 修正 HTTPS 部署说明
@@ -102,13 +105,12 @@ f95f9d4 fix: 登录页脚本就绪标记，更新生产验收截图
 e9ac86e docs: 更新 jp 在线演示地址与 nginx 配置
 02312b1 feat: 多用户、翔小弟人设与服务器部署
 dde313b docs: 补充交付说明与最终界面截图
-fc92fc6 ui: 删除所有头像，恢复最初的默认界面，不要保留任何头像。
 ```
 
 - 每个 UI commit 只改 `ui.json`；上传头像时只额外加入被引用的素材。
 - 回滚是“读取目标版本 + 写回 + 新 commit”，不改写历史。
 - `data/`、`.env`、Cookie、日志、Edge profile 均未入库。
-- jp 上的 `/opt/morph` 是部署副本，另有生产验收 commit `1fddf79`；本地仓库历史以上表为准。
+- jp 上的 `/opt/morph` 是部署副本，v3 部署提交为 `ecd5fff`；本地仓库历史以上表为准。
 
 ## 免费域名 / Cloudflare 结论
 
