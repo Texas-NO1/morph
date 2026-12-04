@@ -3,7 +3,7 @@
 ## 交付物
 
 - 本地仓库：`morph/`（含 `.git` 历史）
-- 压缩包：`../morph-delivery.zip`（包含 `.git`，不包含 `data/`、`.env`、Cookie）
+- 压缩包：`../morph-v2-delivery.zip`（包含 `.git`，不包含 `data/`、`.env`、Cookie）
 - 默认界面：`ui.json`（浅色，无头像）
 - 模型后端：默认 `qodercli`，另有 `mock` / `openai` / `cli`
 - 部署参考：`deploy/morph.service`、`deploy/nginx-morph.conf`
