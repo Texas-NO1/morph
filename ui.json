@@ -32,14 +32,6 @@
         "maxWidth": 900,
         "children": [
           {
-            "type": "avatar",
-            "id": "center-avatar",
-            "src": null,
-            "size": 96,
-            "shape": "circle",
-            "alt": "用户头像"
-          },
-          {
             "type": "text",
             "id": "brand",
             "text": "MORPH",
