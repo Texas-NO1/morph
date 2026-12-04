@@ -1,5 +1,7 @@
+import fsp from 'node:fs/promises';
 import { detectInjection, injectionReply } from './security.js';
 import { ModelError } from './model/shared.js';
+import { publicPersona, validatePersonaInput } from './persona.js';
 import {
   describeDiff,
   parseUiText,
@@ -145,6 +147,24 @@ export function createChatService({ store, model, pending, git, hub, config, per
         }
         throw error;
       }
+      if (plan.action === 'persona') {
+        if (!personaStore || !persona) {
+          validationErrors = [{ path: 'persona', message: '当前服务未启用人设，无法修改' }];
+          lastPlan = plan;
+          continue;
+        }
+        const checked = validatePersonaInput({
+          name: plan.persona?.name ?? persona.name,
+          avatar: plan.persona?.avatar ?? persona.avatar,
+          body: plan.persona?.body ?? persona.body,
+        });
+        if (!checked.ok) {
+          validationErrors = checked.errors;
+          lastPlan = plan;
+          continue;
+        }
+        return { ...plan, persona: checked.value };
+      }
       if (plan.action !== 'ui') return plan;
       const checked = validateUi(plan.ui);
       if (!checked.ok) {
@@ -225,7 +245,48 @@ export function createChatService({ store, model, pending, git, hub, config, per
     return { saved, newCommit, target };
   }
 
-  async function streamChat({ messages: inputMessages, attachments: inputAttachments, res, user = null }) {
+  async function doPersona({ input, userMessage, summary, audit, auditContext, user }) {
+    if (!personaStore) throw new ChatError('当前服务未启用人设', { status: 409, code: 'PERSONA_DISABLED' });
+    return serialize(async () => {
+      const before = await personaStore.read();
+      let saved;
+      try {
+        saved = await personaStore.save(input);
+      } catch (error) {
+        throw new ChatError(error.message, {
+          status: 400,
+          code: error.code || 'BAD_PERSONA',
+          details: error.details || [],
+        });
+      }
+      let commit = null;
+      try {
+        commit = await git.commitPersona({
+          userMessage,
+          summary: summary || `修改 ${saved.name} 的人设/头像`,
+          avatar: saved.avatar,
+        });
+      } catch (error) {
+        if (error.code !== 'NO_CHANGES') {
+          await fsp.writeFile(personaStore.path, before.md, 'utf8').catch(() => {});
+          throw error;
+        }
+      }
+      const persona = publicPersona(saved);
+      hub.broadcast('persona', { persona, commit: commit?.short || null });
+      audit?.record?.('persona.update', {
+        ...(auditContext || {}),
+        user: user?.id || 'unknown',
+        name: persona.name,
+        avatar: persona.avatar,
+        commit: commit?.short || null,
+        source: 'chat',
+      });
+      return { persona, commit: commit?.short || null };
+    });
+  }
+
+  async function streamChat({ messages: inputMessages, attachments: inputAttachments, res, user = null, audit = null, auditContext = null }) {
     const write = sseWriter(res);
     write('status', { phase: 'connecting' });
     let messages;
@@ -300,6 +361,18 @@ export function createChatService({ store, model, pending, git, hub, config, per
         action: plan.action,
         model: { provider: model.provider, name: model.model },
       });
+      let personaResult = null;
+      if (plan.action === 'persona') {
+        write('status', { phase: 'saving-persona' });
+        personaResult = await doPersona({
+          input: plan.persona,
+          userMessage: text,
+          summary: plan.summary,
+          audit,
+          auditContext,
+          user,
+        });
+      }
       write('status', { phase: 'streaming' });
       await streamText(write, plan.reply);
 
@@ -330,6 +403,15 @@ export function createChatService({ store, model, pending, git, hub, config, per
           summary: item.summary,
           previewId: item.id,
           diff,
+        });
+      } else if (plan.action === 'persona') {
+        write('done', {
+          action: 'persona',
+          reply: plan.reply,
+          reasoning: plan.reasoning,
+          summary: plan.summary || '人设已更新',
+          persona: personaResult.persona,
+          commit: personaResult.commit,
         });
       } else {
         write('done', {

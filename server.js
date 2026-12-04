@@ -532,6 +532,8 @@ export async function createApp(config) {
           attachments: body.attachments,
           res,
           user: currentUser,
+          audit,
+          auditContext: { requestId: rid, ip },
         });
         return;
       }

@@ -682,6 +682,16 @@ code, pre { font-family: var(--mono); }
 .persona-card { width: min(780px, 100%); }
 .persona-note { padding: 0 22px 14px; max-width: none; }
 .persona-note code { color: #c7d2fe; font-size: 0.7rem; }
+.persona-chat-hint {
+  margin: 0 22px 16px;
+  padding: 9px 12px;
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  border-radius: 12px;
+  background: rgba(13, 148, 136, 0.12);
+  color: #99f6e4;
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
 .persona-form { padding: 0 22px; overflow: auto; }
 .persona-identity { display: flex; gap: 18px; margin-bottom: 18px; }
 .persona-avatar { width: 92px; height: 92px; border-radius: 24px; object-fit: cover; border: 1px solid rgba(255, 255, 255, 0.16); background: #111827; flex: none; }
@@ -1103,4 +1113,59 @@ code, pre { font-family: var(--mono); }
   .account-picker select { grid-column: 1 / -1; max-width: none; width: 100%; }
   .password-row { flex-direction: column; }
   .password-row .btn-primary { width: 100%; }
+}
+
+/* Persona editor - light */
+.modal-card.persona-card {
+  background: #fffdf8;
+  color: #17332c;
+  border: 1px solid #dbeae4;
+  box-shadow: 0 30px 80px rgba(23, 51, 44, 0.18);
+}
+.persona-card .modal-head { border-bottom-color: #e6f0ec; }
+.persona-card .eyebrow { color: #0f766e; }
+.persona-card h2 { color: #17332c; }
+.persona-card .modal-note { color: #647a74; }
+.persona-card .persona-note code { color: #0f766e; background: #e9f7f2; padding: 1px 5px; border-radius: 5px; }
+.persona-card .persona-chat-hint {
+  border-color: #b7e4d8;
+  background: #ecfdf5;
+  color: #0f766e;
+}
+.persona-card .persona-form label { color: #647a74; }
+.persona-card .persona-form input,
+.persona-card .persona-form textarea {
+  background: #ffffff;
+  border-color: #dbeae4;
+  color: #17332c;
+}
+.persona-card .persona-form input:focus,
+.persona-card .persona-form textarea:focus {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+}
+.persona-card .persona-avatar { border-color: #dbeae4; background: #e9f7f2; }
+.persona-card .persona-upload-status { color: #647a74; }
+.persona-card .icon-btn { color: #647a74; }
+.persona-card .icon-btn:hover { background: #ecfdf5; color: #0f766e; }
+.persona-card .modal-foot { border-top-color: #e6f0ec; }
+.persona-card .btn-ghost {
+  background: #ffffff;
+  border-color: #dbeae4;
+  color: #17332c;
+}
+.persona-card .btn-ghost:hover { border-color: #0d9488; color: #0f766e; }
+.persona-card .btn-primary {
+  background: linear-gradient(135deg, #14b8a6, #0d9488);
+  color: #ffffff;
+}
+.persona-card .form-error { color: #b42318; }
+
+@media (max-width: 620px) {
+  .persona-card .modal-head,
+  .persona-card .persona-form,
+  .persona-card .modal-foot { padding-left: 16px; padding-right: 16px; }
+  .persona-card .persona-note,
+  .persona-card .persona-chat-hint { margin-left: 16px; margin-right: 16px; }
+  .persona-card .persona-note { padding-left: 0; padding-right: 0; }
 }

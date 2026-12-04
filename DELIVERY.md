@@ -57,6 +57,7 @@ $env:GIT_BIN='C:\Program Files\Git\cmd\git.exe'
 | 两个页面同时打开，A 应用后 B 不刷新立即更新 | 通过（SSE，B 的 navigation 计数保持 1） |
 | 图片上传后作为头像 | 通过（magic bytes 校验，`/assets/uploads/<sha>.png`） |
 | 修改人设名字/头像/Markdown 并保存 | 通过（commit `d860809` / `5b204ba`） |
+| 直接在对话框说“把你头像换成 you 那张” | 通过（qoder 返回 `action:"persona"`，头像即时更新、SSE 同步、自动提交） |
 | 未登录访问 API / 上传素材 | 通过（401 / 登录页，不泄露图片） |
 | 非法 Origin、非法图片、过期预览 | 通过（403 / 415 / 409） |
 
@@ -86,14 +87,14 @@ jp 生产验收（qodercli 1.1.106）：
 ## 自动化测试
 
 ```powershell
-node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/qoder.test.js test/audit.test.js --test-concurrency=1
+node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/persona-chat.test.js test/qoder.test.js test/audit.test.js --test-concurrency=1
 ```
 
-当前结果：**23 个测试全部通过**。覆盖：
+当前结果：**25 个测试全部通过**。覆盖：
 
 - UI schema 白名单、单 chat 插槽、HTML/URL/颜色拒绝、diff 标签
 - 多用户密码/会话签名、Cookie、管理员标记、Malformed Cookie
-- 人设 Markdown 解析、校验、原子保存
+- 人设 Markdown 解析、校验、原子保存；对话框 `action:"persona"` 保存、提交、SSE 广播与非法头像拒绝
 - 审计日志 JSONL、轮转、来源 IP 信任边界
 - 注入检测、Markdown 消毒
 - SSE 预览 → 应用 → git 提交 → 广播；注入拒绝；过期预览 409

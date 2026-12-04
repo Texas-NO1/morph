@@ -18,9 +18,12 @@ export function normalizePlan(value) {
     none: 'chat',
     text: 'chat',
     refuse: 'reject',
+    edit_persona: 'persona',
+    update_persona: 'persona',
+    persona_update: 'persona',
   };
   const action = actionAliases[value.action] || value.action;
-  if (!['ui', 'chat', 'reject'].includes(action)) {
+  if (!['ui', 'persona', 'chat', 'reject'].includes(action)) {
     throw new ModelError(`模型返回了未知 action：${String(value.action)}`, { code: 'BAD_MODEL_OUTPUT' });
   }
   const reply = typeof value.reply === 'string' ? value.reply.trim() : '';
@@ -31,12 +34,27 @@ export function normalizePlan(value) {
   if (action === 'ui' && !value.ui) {
     throw new ModelError('模型声明修改界面却没有返回 ui', { code: 'BAD_MODEL_OUTPUT' });
   }
+  let persona;
+  if (action === 'persona') {
+    if (!value.persona || typeof value.persona !== 'object' || Array.isArray(value.persona)) {
+      throw new ModelError('模型声明修改人设却没有返回 persona', { code: 'BAD_MODEL_OUTPUT' });
+    }
+    const fields = {};
+    for (const key of ['name', 'avatar', 'body']) {
+      if (typeof value.persona[key] === 'string') fields[key] = value.persona[key];
+    }
+    if (Object.keys(fields).length === 0) {
+      throw new ModelError('persona 至少需要 name、avatar、body 其中一项', { code: 'BAD_MODEL_OUTPUT' });
+    }
+    persona = fields;
+  }
   return {
     action,
     reply,
     reasoning,
     summary,
     ...(action === 'ui' ? { ui: value.ui } : {}),
+    ...(action === 'persona' ? { persona } : {}),
   };
 }
 
