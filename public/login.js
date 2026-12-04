@@ -1,47 +1,54 @@
 const form = document.getElementById('login-form');
 const input = document.getElementById('password');
-const username = document.getElementById('username');
+const select = document.getElementById('account-select');
+const avatar = document.getElementById('account-avatar');
+const accountName = document.getElementById('account-name');
+const accountHint = document.getElementById('account-hint');
 const label = document.getElementById('password-label');
 const button = document.getElementById('login-submit');
 const errorBox = document.getElementById('login-error');
-const cards = [...document.querySelectorAll('.account-card')];
 
-let guest = false;
+const ACCOUNTS = {
+  renji: {
+    name: '人机',
+    hint: '默认身份',
+    avatar: '/assets/avatars/renji.png',
+    placeholder: '输入人机密码',
+  },
+  xiangge: {
+    name: '翔哥',
+    hint: '管理员',
+    avatar: '/assets/avatars/xiangge.jpg',
+    placeholder: '输入翔哥密码',
+  },
+  you: {
+    name: 'you',
+    hint: '管理员',
+    avatar: '/assets/avatars/you.jpg',
+    placeholder: '输入 you 的密码',
+  },
+};
 
-function selectAccount(card) {
-  guest = card.dataset.guest === 'true';
-  for (const item of cards) {
-    const active = item === card;
-    item.classList.toggle('is-active', active);
-    item.setAttribute('aria-checked', active ? 'true' : 'false');
-  }
-  const account = card.dataset.account;
-  username.value = account;
-  form.classList.toggle('is-guest', guest);
-  if (guest) {
-    input.value = '';
-    input.required = false;
-    input.disabled = true;
-    label.textContent = '人机身份无需密码';
-    button.textContent = '以人机进入';
-  } else {
-    input.required = true;
-    input.disabled = false;
-    label.textContent = account === 'you' ? 'you 的密码' : '翔哥的密码';
-    button.textContent = '进入';
-    input.focus();
-  }
+function syncAccount() {
+  const account = ACCOUNTS[select.value] || ACCOUNTS.renji;
+  avatar.src = account.avatar;
+  avatar.alt = account.name;
+  accountName.textContent = account.name;
+  accountHint.textContent = account.hint;
+  label.textContent = `${account.name}的密码`;
+  input.placeholder = account.placeholder;
+  input.value = '';
   errorBox.textContent = '';
+  form.classList.remove('shake');
+  input.focus();
 }
 
-for (const card of cards) {
-  card.addEventListener('click', () => selectAccount(card));
-}
+select.addEventListener('change', syncAccount);
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const password = input.value.trim();
-  if (!guest && !password) {
+  if (!password) {
     errorBox.textContent = '请输入密码';
     input.focus();
     return;
@@ -53,9 +60,7 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(guest
-        ? { username: username.value }
-        : { username: username.value, password }),
+      body: JSON.stringify({ username: select.value, password }),
     });
     if (response.ok) {
       window.location.replace('/');
@@ -66,14 +71,14 @@ form.addEventListener('submit', async (event) => {
     form.classList.remove('shake');
     void form.offsetWidth;
     form.classList.add('shake');
-    if (!guest) input.select();
+    input.select();
   } catch (error) {
     errorBox.textContent = `无法连接服务：${error.message}`;
   } finally {
     button.disabled = false;
-    button.textContent = guest ? '以人机进入' : '进入';
+    button.textContent = '进入';
   }
 });
 
-selectAccount(cards[0]);
+syncAccount();
 form.dataset.ready = '1';

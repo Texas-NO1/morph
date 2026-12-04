@@ -34,12 +34,22 @@ test('credentials select the right user and reject wrong passwords', () => {
   assert.equal(auth.verifyCredentials('翔哥', 'correct horse')?.id, 'xiangge');
   assert.equal(auth.verifyCredentials('xiang', 'correct horse')?.id, 'xiangge');
   assert.equal(auth.verifyCredentials('you', 'you-pass')?.id, 'you');
-  assert.equal(auth.verifyCredentials('人机', '')?.id, 'renji');
-  assert.equal(auth.verifyCredentials('guest', 'anything')?.id, 'renji');
+  assert.equal(auth.verifyCredentials('人机', '123456')?.id, 'renji');
+  assert.equal(auth.verifyCredentials('guest', '123456')?.id, 'renji');
   assert.equal(auth.verifyCredentials('翔哥', 'wrong'), null);
   assert.equal(auth.verifyCredentials('you', ''), null);
+  assert.equal(auth.verifyCredentials('人机', ''), null);
+  assert.equal(auth.verifyCredentials('人机', '123457'), null);
   assert.equal(auth.verifyPassword('you-pass'), true);
   assert.equal(auth.verifyPassword('nope'), false);
+});
+
+test('default accounts require a password for 人机 and mark admins', () => {
+  const accounts = buildAccounts({});
+  const renji = accounts.find((account) => account.id === 'renji');
+  assert.equal(renji.password, '123456');
+  assert.equal(renji.admin, false);
+  assert.equal(accounts.find((account) => account.id === 'xiangge').admin, true);
 });
 
 test('issued cookies authenticate the matching user only', () => {

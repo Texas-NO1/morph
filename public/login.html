@@ -3,41 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>MORPH · 登录</title>
   <link rel="icon" href="/assets/avatars/renji.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="login-body">
-  <div class="login-aurora" aria-hidden="true"></div>
+  <div class="login-bg" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+    <span class="blob blob-c"></span>
+  </div>
   <main class="login-wrap">
     <section class="login-card">
       <div class="login-brand">
         <span class="brand-mark">M</span>
         <span class="brand-word">MORPH</span>
       </div>
-      <p class="login-eyebrow">A CONVERSATION THAT RESHAPES ITSELF</p>
-      <h1>说一句话，<br>界面自己长出来。</h1>
-      <p class="login-lede">翔小弟在这里等你。选一个身份进入，用自然语言改界面；每次改动先预览，确认后生效并自动写入 git。</p>
-
-      <div class="account-list" id="account-list" role="radiogroup" aria-label="选择登录身份">
-        <button type="button" class="account-card is-active" data-account="xiangge" data-guest="false" role="radio" aria-checked="true">
-          <img src="/assets/avatars/xiangge.jpg" alt="翔哥" width="46" height="46">
-          <span class="account-copy"><strong>翔哥</strong><small>xiang</small></span>
-        </button>
-        <button type="button" class="account-card" data-account="you" data-guest="false" role="radio" aria-checked="false">
-          <img src="/assets/avatars/you.jpg" alt="you" width="46" height="46">
-          <span class="account-copy"><strong>you</strong><small>you</small></span>
-        </button>
-        <button type="button" class="account-card" data-account="renji" data-guest="true" role="radio" aria-checked="false">
-          <img src="/assets/avatars/renji.png" alt="人机" width="46" height="46">
-          <span class="account-copy"><strong>人机</strong><small>免密进入</small></span>
-        </button>
-      </div>
+      <p class="login-eyebrow">A QUIET LITTLE AI STUDIO</p>
+      <h1>想要什么界面，<br>说一声就好。</h1>
+      <p class="login-lede">选一个身份，告诉翔小弟你想怎么改。先预览，确认后生效，自动写入 git；刷新后还在。</p>
 
       <form id="login-form" class="login-form" method="post" action="/api/login" novalidate>
-        <input id="username" name="username" type="hidden" value="xiangge">
-        <label for="password" id="password-label">翔哥的密码</label>
+        <label for="account-select">登录身份</label>
+        <div class="account-picker">
+          <img id="account-avatar" src="/assets/avatars/renji.png" alt="" width="48" height="48">
+          <div class="account-picker-copy">
+            <strong id="account-name">人机</strong>
+            <span id="account-hint">默认身份</span>
+          </div>
+          <select id="account-select" name="username" aria-label="选择登录身份">
+            <option value="renji" selected>人机</option>
+            <option value="xiangge">翔哥</option>
+            <option value="you">you</option>
+          </select>
+        </div>
+
+        <label for="password" id="password-label">人机的密码</label>
         <div class="password-row">
           <input id="password" name="password" type="password" autocomplete="current-password"
                  placeholder="输入密码" maxlength="200" required autofocus>
@@ -48,23 +50,29 @@
 
       <div class="login-foot">
         <span class="pulse-dot"></span>
-        <span>翔哥 / you 使用密码，人机免密 · 密码可在 <code>.env</code> 中修改</span>
+        <span>初始密码：翔哥 <code>xiang</code> · you <code>you</code> · 人机 <code>123456</code>，可用 <code>.env</code> 覆盖</span>
       </div>
     </section>
+
     <aside class="login-aside" aria-hidden="true">
-      <div class="glass-stack stack-a">
-        <span class="stack-label">UI / JSON</span>
-        <div class="stack-line wide"></div>
-        <div class="stack-line"></div>
-        <div class="stack-line short"></div>
-        <div class="stack-chip">avatar · circle · 88</div>
+      <div class="login-preview">
+        <div class="preview-top">
+          <span class="preview-dots"><i></i><i></i><i></i></span>
+          <span class="preview-tag">界面配置 · ui.json</span>
+        </div>
+        <div class="preview-headline">把界面，<br>聊成喜欢的样子。</div>
+        <div class="preview-lines"><span></span><span></span><span></span></div>
+        <div class="preview-chat">
+          <span class="preview-orb">M</span>
+          <span>想要什么界面，说一声就好。</span>
+        </div>
       </div>
-      <div class="glass-stack stack-b">
-        <span class="stack-label">git log</span>
-        <div class="commit-row"><span class="commit-dot"></span><span>ui: 在画面正中间加一个圆形头像</span></div>
-        <div class="commit-row"><span class="commit-dot"></span><span>ui: 背景换成深色</span></div>
-        <div class="commit-row muted"><span class="commit-dot"></span><span>persona: 更新翔小弟的人设</span></div>
+      <div class="login-notes">
+        <div class="login-note"><b>01</b><span>说一句自然语言</span></div>
+        <div class="login-note"><b>02</b><span>先看预览再应用</span></div>
+        <div class="login-note"><b>03</b><span>自动提交 git，可回滚</span></div>
       </div>
+      <div class="login-quote">“翔小弟，把标题换掉，背景再亮一点。”</div>
     </aside>
   </main>
   <script type="module" src="/login.js"></script>

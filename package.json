@@ -1,6 +1,6 @@
 {
   "name": "morph-ui-chat",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "MORPH — 支持多用户与可编辑人设的自改界面 AI 对话应用",
@@ -10,8 +10,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/qoder.test.js --test-concurrency=1",
-    "check": "node --check server.js && node --check public/app.js && node --check public/renderer.js && node --check public/markdown.js && node --check src/model/qoder.js && node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/qoder.test.js --test-concurrency=1"
+    "test": "node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/qoder.test.js test/audit.test.js --test-concurrency=1",
+    "check": "node --check server.js && node --check public/app.js && node --check public/renderer.js && node --check public/markdown.js && node --check public/login.js && node --check src/model/qoder.js && node --check src/audit.js && node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/qoder.test.js test/audit.test.js --test-concurrency=1"
   },
   "keywords": [
     "generative-ui",

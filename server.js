@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createAuth } from './src/auth.js';
+import { clientIp, createAuditLog, requestId } from './src/audit.js';
 import { ChatError, createChatService } from './src/chat.js';
 import { buildConfig } from './src/config.js';
 import { GitError, createGit } from './src/git.js';
@@ -131,7 +132,7 @@ function createLoginLimiter() {
   const windowMs = 10 * 60 * 1000;
   const max = 8;
   function key(req) {
-    return req.socket.remoteAddress || 'unknown';
+    return clientIp(req);
   }
   function check(req) {
     const now = Date.now();
@@ -229,15 +230,39 @@ export async function createApp(config) {
   const hub = createEventHub();
   const chat = createChatService({ store, model, pending, git, hub, config, personaStore });
   const loginLimiter = createLoginLimiter();
+  const audit = createAuditLog({ file: path.join(config.dataDir, 'audit.log') });
   const publicDir = config.publicDir;
   const uploadsDir = config.uploadsDir;
 
   const app = http.createServer(async (req, res) => {
     securityHeaders(res, { html: true });
+    const startedAt = Date.now();
+    const ip = clientIp(req);
+    const rid = requestId();
+    let auditPath = '';
+    let auditMethod = 'GET';
+    res.setHeader('X-Request-Id', rid);
+    res.on('finish', () => {
+      const staticGet = (req.method || 'GET') === 'GET' && /\.(?:css|js|mjs|svg|png|jpe?g|webp|gif|ico|woff2?)$/i.test(auditPath);
+      if (!auditPath || auditPath.startsWith('/assets/') || ['/healthz', '/favicon.ico', '/api/audit'].includes(auditPath) || staticGet) return;
+      audit.record('http', {
+        requestId: rid,
+        method: req.method || 'GET',
+        path: auditPath.slice(0, 300),
+        status: res.statusCode,
+        ms: Date.now() - startedAt,
+        ip,
+        user: res.morphUser || null,
+        ua: String(req.headers['user-agent'] || '').slice(0, 220),
+        referer: String(req.headers.referer || '').slice(0, 300),
+      });
+    });
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(url.pathname);
       const method = req.method || 'GET';
+      auditPath = pathname;
+      auditMethod = method;
 
       if (pathname === '/healthz') {
         sendJson(res, 200, { ok: true, name: 'morph' });
@@ -264,24 +289,43 @@ export async function createApp(config) {
         const limit = loginLimiter.check(req);
         if (!limit.ok) {
           res.setHeader('Retry-After', String(limit.retryAfter));
+          audit.record('auth.rate_limited', { requestId: rid, ip, retryAfter: limit.retryAfter });
           sendJson(res, 429, { error: '尝试次数过多，请稍后再试', code: 'RATE_LIMITED' });
           return;
         }
         const body = await readJson(req, 16 * 1024);
+        const attempted = String(body.username ?? body.account ?? '').slice(0, 60);
         const user = auth.verifyCredentials(body.username ?? body.account ?? '', body.password);
         if (!user) {
           loginLimiter.fail(req);
+          audit.record('auth.login_failed', {
+            requestId: rid,
+            ip,
+            username: attempted,
+            ua: String(req.headers['user-agent'] || '').slice(0, 220),
+          });
           await new Promise((resolve) => setTimeout(resolve, 250));
           sendJson(res, 401, { error: '账号或密码不正确', code: 'BAD_CREDENTIALS' });
           return;
         }
         loginLimiter.reset(req);
+        res.morphUser = user.id;
+        audit.record('auth.login', {
+          requestId: rid,
+          ip,
+          user: user.id,
+          name: user.name,
+          admin: user.admin,
+          ua: String(req.headers['user-agent'] || '').slice(0, 220),
+        });
         res.setHeader('Set-Cookie', auth.setCookieHeader(auth.issueToken(user)));
         sendJson(res, 200, { ok: true, user });
         return;
       }
 
       if (method === 'POST' && pathname === '/api/logout') {
+        const leaving = auth.userFromRequest(req);
+        audit.record('auth.logout', { requestId: rid, ip, user: leaving?.id || null });
         res.setHeader('Set-Cookie', auth.clearCookieHeader());
         sendJson(res, 200, { ok: true });
         return;
@@ -340,16 +384,33 @@ export async function createApp(config) {
       // All API routes below require authentication.
       const api = pathname.startsWith('/api/');
       if (!auth.isAuthenticated(req)) {
-        if (api) sendJson(res, 401, { error: '未登录', code: 'UNAUTHORIZED' });
-        else await serveFile(res, path.join(publicDir, 'login.html'));
+        if (api) {
+          audit.record('auth.unauthorized', {
+            requestId: rid,
+            ip,
+            method,
+            path: pathname.slice(0, 300),
+          });
+          sendJson(res, 401, { error: '未登录', code: 'UNAUTHORIZED' });
+        } else {
+          await serveFile(res, path.join(publicDir, 'login.html'));
+        }
         return;
       }
 
       if (api && method !== 'GET' && !sameOrigin(req)) {
+        audit.record('security.bad_origin', {
+          requestId: rid,
+          ip,
+          method,
+          path: pathname.slice(0, 300),
+          origin: String(req.headers.origin || '').slice(0, 300),
+        });
         sendJson(res, 403, { error: '跨站请求被拒绝', code: 'BAD_ORIGIN' });
         return;
       }
       const currentUser = auth.userFromRequest(req);
+      res.morphUser = currentUser?.id || null;
 
       // Uploaded images are private to the signed-in user.  Public static
       // files (CSS/JS/icons) were already served above, before the login page
@@ -381,6 +442,13 @@ export async function createApp(config) {
           deployPath: config.deployPath,
           publicUrl: config.publicUrl,
         });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/audit') {
+        if (!currentUser?.admin) throw new HttpError(403, '只有管理员可以查看审计日志', { code: 'FORBIDDEN' });
+        const limit = Number.parseInt(url.searchParams.get('limit') || '100', 10);
+        sendJson(res, 200, { ok: true, entries: await audit.list(limit) });
         return;
       }
 
@@ -416,6 +484,14 @@ export async function createApp(config) {
         }
         const persona = publicPersona(saved);
         hub.broadcast('persona', { persona, commit: commit.short });
+        audit.record('persona.update', {
+          requestId: rid,
+          ip,
+          user: currentUser.id,
+          name: persona.name,
+          avatar: persona.avatar,
+          commit: commit.short,
+        });
         sendJson(res, 200, { ok: true, changed: true, persona, commit: commit.short });
         return;
       }
@@ -434,6 +510,16 @@ export async function createApp(config) {
 
       if (method === 'POST' && pathname === '/api/chat') {
         const body = await readJson(req);
+        audit.record('chat.request', {
+          requestId: rid,
+          ip,
+          user: currentUser.id,
+          messages: Array.isArray(body.messages) ? body.messages.length : 0,
+          attachments: Array.isArray(body.attachments) ? body.attachments.length : 0,
+          chars: Array.isArray(body.messages)
+            ? body.messages.reduce((sum, item) => sum + String(item?.content || '').length, 0)
+            : 0,
+        });
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',
           'Cache-Control': 'no-store, no-transform',
@@ -453,19 +539,35 @@ export async function createApp(config) {
       if (method === 'POST' && pathname === '/api/ui/apply') {
         const body = await readJson(req);
         const result = await chat.applyPreview({ id: body.previewId, baseHash: body.baseHash });
+        audit.record('ui.apply', {
+          requestId: rid,
+          ip,
+          user: currentUser.id,
+          commit: result.commit?.short || null,
+          summary: String(result.summary || '').slice(0, 300),
+        });
         sendJson(res, 200, { ok: true, ...result });
         return;
       }
 
       if (method === 'POST' && pathname === '/api/ui/discard') {
         const body = await readJson(req);
-        sendJson(res, 200, await chat.discardPreview({ id: body.previewId }));
+        const result = await chat.discardPreview({ id: body.previewId });
+        audit.record('ui.discard', { requestId: rid, ip, user: currentUser.id });
+        sendJson(res, 200, result);
         return;
       }
 
       if (method === 'POST' && pathname === '/api/ui/rollback') {
         const body = await readJson(req);
         const result = await chat.rollbackTo({ commit: body.commit || '' });
+        audit.record('ui.rollback', {
+          requestId: rid,
+          ip,
+          user: currentUser.id,
+          commit: result.commit?.short || null,
+          target: String(body.commit || '').slice(0, 40),
+        });
         sendJson(res, 200, { ok: true, ...result });
         return;
       }
@@ -486,6 +588,14 @@ export async function createApp(config) {
         } catch (error) {
           if (error.code !== 'EEXIST') throw error;
         }
+        audit.record('upload.image', {
+          requestId: rid,
+          ip,
+          user: currentUser.id,
+          type,
+          bytes: buffer.length,
+          sha256: named.hash,
+        });
         sendJson(res, 200, { ok: true, url: named.url, bytes: buffer.length, sha256: named.hash });
         return;
       }
@@ -525,6 +635,16 @@ export async function createApp(config) {
         ...(error.details?.length ? { details: error.details.slice(0, 20) } : {}),
       };
       if (status >= 500) console.error('[morph]', error);
+      audit.record('request.error', {
+        requestId: rid,
+        ip,
+        method: auditMethod,
+        path: auditPath.slice(0, 300),
+        status,
+        code: error.code || 'INTERNAL',
+        message: String(error.message || '').slice(0, 300),
+        user: res.morphUser || null,
+      });
       sendJson(res, status, payload);
     }
   });
@@ -553,9 +673,10 @@ export async function createApp(config) {
       app.close(() => resolve());
       app.closeAllConnections?.();
     });
+    await audit.flush();
   }
 
-  return { app, chat, store, git, hub, model, auth, personaStore, listen, close, config };
+  return { app, chat, store, git, hub, model, auth, personaStore, audit, listen, close, config };
 }
 
 async function main() {
@@ -566,7 +687,8 @@ async function main() {
   console.log('');
   console.log('  MORPH · 可自改界面的 AI 对话应用');
   console.log(`  URL:      ${address.url}`);
-  console.log('  Users:    翔哥 (xiang) / you (you) / 人机 (免密)');
+  console.log('  Users:    翔哥 (xiang) / you (you) / 人机 (123456)');
+  console.log(`  Audit:    ${path.join(config.dataDir, 'audit.log')}`);
   console.log(`  Model:    ${app.model.provider} / ${app.model.model}`);
   console.log(`  Deploy:   ${config.deployPath}${config.publicUrl ? ` · ${config.publicUrl}` : ''}`);
   console.log(`  Git:      ${gitVersion} @ ${config.root}`);

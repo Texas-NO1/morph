@@ -12,7 +12,7 @@ function digest(value) {
 }
 
 function fingerprintFor(account) {
-  return digest(`${account.id}\0${account.password ?? 'guest'}`).subarray(0, 10).toString('hex');
+  return digest(`${account.id}\0${account.password ?? ''}`).subarray(0, 10).toString('hex');
 }
 
 export function parseCookies(header = '') {
@@ -46,7 +46,7 @@ export function createAuth({ accounts, password, secret, ttlMs, secure = false, 
       aliases: ['owner'],
       avatar: '/assets/avatars/xiangxiaodi.jpg',
       password: String(password ?? ''),
-      guest: false,
+      admin: true,
     }];
   const byId = new Map(list.map((account) => [account.id, account]));
   const fingerprints = new Map(list.map((account) => [account.id, fingerprintFor(account)]));
@@ -57,14 +57,13 @@ export function createAuth({ accounts, password, secret, ttlMs, secure = false, 
       id: account.id,
       name: account.name,
       avatar: account.avatar,
-      guest: Boolean(account.guest),
+      admin: Boolean(account.admin),
     } : null;
   }
 
   function verifyCredentials(username, input) {
-    const account = findAccount(list, username) || findAccount(list, 'xiangge');
+    const account = findAccount(list, username);
     if (!account) return null;
-    if (account.guest) return publicUser(account);
     if (typeof input !== 'string' || input.length === 0 || input.length > 256) return null;
     const expected = digest(account.password);
     const candidate = digest(input);
@@ -75,7 +74,6 @@ export function createAuth({ accounts, password, secret, ttlMs, secure = false, 
   // Backward-compatible helper (single shared password) used by older tests.
   function verifyPassword(input) {
     return list.some((account) => {
-      if (account.guest) return false;
       if (typeof input !== 'string' || input.length === 0 || input.length > 256) return false;
       const expected = digest(account.password);
       const candidate = digest(input);

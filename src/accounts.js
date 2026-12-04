@@ -1,6 +1,6 @@
 /**
- * 三类内置用户。密码使用固定值（可由环境变量覆盖），面向个人/小团队部署；
- * 人机是无需密码的访客身份，但仍然会签发一个签名会话，所有接口依旧受保护。
+ * 三类内置用户。密码使用固定值（可由环境变量覆盖），面向个人/小团队部署。
+ * 所有身份都必须校验密码；“人机”只是默认身份，不是绕过鉴权的访客。
  */
 export const ACCOUNT_DEFINITIONS = Object.freeze([
   {
@@ -10,6 +10,7 @@ export const ACCOUNT_DEFINITIONS = Object.freeze([
     avatar: '/assets/avatars/xiangge.jpg',
     passwordEnv: 'XIANG_PASSWORD',
     defaultPassword: 'xiang',
+    admin: true,
   },
   {
     id: 'you',
@@ -18,13 +19,16 @@ export const ACCOUNT_DEFINITIONS = Object.freeze([
     avatar: '/assets/avatars/you.jpg',
     passwordEnv: 'YOU_PASSWORD',
     defaultPassword: 'you',
+    admin: true,
   },
   {
     id: 'renji',
     name: '人机',
     aliases: ['renji', '人机', 'guest'],
     avatar: '/assets/avatars/renji.png',
-    guest: true,
+    passwordEnv: 'RENJI_PASSWORD',
+    defaultPassword: '123456',
+    admin: false,
   },
 ]);
 
@@ -34,10 +38,8 @@ export function buildAccounts(env = process.env) {
     name: definition.name,
     aliases: definition.aliases,
     avatar: definition.avatar,
-    guest: Boolean(definition.guest),
-    password: definition.guest
-      ? null
-      : String(env[definition.passwordEnv] || definition.defaultPassword),
+    admin: Boolean(definition.admin),
+    password: String(env[definition.passwordEnv] || definition.defaultPassword),
   }));
 }
 
@@ -46,7 +48,7 @@ export function publicAccount(account) {
     id: account.id,
     name: account.name,
     avatar: account.avatar,
-    guest: Boolean(account.guest),
+    admin: Boolean(account.admin),
   };
 }
 

@@ -20,7 +20,8 @@ MORPH 会把它识别为界面修改指令，生成一份结构化的界面预�
 
 ## 功能
 
-- 三类身份登录：**翔哥**（密码 `xiang`）、**you**（密码 `you`）、**人机**（免密访客）。
+- 三类身份登录：**翔哥**（密码 `xiang`）、**you**（密码 `you`）、**人机**（默认密码 `123456`）。
+- 登录页用下拉框选择身份，默认选中人机；三种身份都必须输入密码。
 - 翔小弟人设：Markdown 人设文件、头像、名字，可在页面内编辑；每次调用 qodercli 都会注入人设与部署上下文。
 - 流式对话、多轮上下文、Markdown 渲染、思考过程折叠。
 - 界面由声明式 JSON 描述：布局容器、头像、图片、文字、按钮、卡片、背景、主题色。
@@ -59,9 +60,9 @@ node server.js
 
 | 用户 | 密码 | 说明 |
 | --- | --- | --- |
-| 翔哥 | `xiang` | 默认选中，可在 `.env` 用 `XIANG_PASSWORD` 修改 |
-| you | `you` | 可在 `.env` 用 `YOU_PASSWORD` 修改 |
-| 人机 | 免密 | 访客账号，头像由项目内置 |
+| 翔哥 | `xiang` | 管理员；可在 `.env` 用 `XIANG_PASSWORD` 修改 |
+| you | `you` | 管理员；可在 `.env` 用 `YOU_PASSWORD` 修改 |
+| 人机 | `123456` | 默认选中；可在 `.env` 用 `RENJI_PASSWORD` 修改 |
 
 `.env` 与 `data/` 都不会进入 git。
 
@@ -87,7 +88,7 @@ qodercli login
 # 2. 解压仓库到 /opt/morph 后写 .env
 cd /opt/morph
 cp .env.example .env
-# 修改 SESSION_SECRET、XIANG_PASSWORD、YOU_PASSWORD
+# 修改 SESSION_SECRET、XIANG_PASSWORD、YOU_PASSWORD、RENJI_PASSWORD
 # 公网 HTTPS 时设置 COOKIE_SECURE=1、PUBLIC_URL=https://你的域名
 
 # 3. systemd
@@ -111,13 +112,15 @@ sudo nginx -t && sudo systemctl reload nginx
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `XIANG_PASSWORD` | `xiang` | 翔哥的密码 |
-| `YOU_PASSWORD` | `you` | you 的密码 |
+| `XIANG_PASSWORD` | `xiang` | 翔哥的密码（管理员） |
+| `YOU_PASSWORD` | `you` | you 的密码（管理员） |
+| `RENJI_PASSWORD` | `123456` | 人机的密码 |
 | `HOST` | `127.0.0.1` | 监听地址；公网部署时放在 nginx 后面 |
 | `PORT` | `3000` | 监听端口 |
 | `SESSION_SECRET` | 自动生成 | 会话签名密钥，至少 32 字符 |
 | `SESSION_TTL_HOURS` | `12` | 登录有效期 |
 | `COOKIE_SECURE` | `0` | 公网 HTTPS 时设为 `1` |
+| 审计日志 | `data/audit.log` | JSONL、自动轮转；管理员可用 `/api/audit` 查看 |
 | `DEPLOY_PATH` | `/opt/morph` | 注入人设上下文的部署路径 |
 | `PUBLIC_URL` | 空 | 公网地址，注入人设上下文 |
 | `GIT_BIN` | `git` | git 可执行文件路径 |
@@ -214,16 +217,16 @@ avatar: /assets/avatars/xiangxiaodi.jpg
   "version": 1,
   "theme": {
     "mode": "light",
-    "accent": "#4f46e5",
-    "background": "#f5f6fb",
+    "accent": "#0d9488",
+    "background": "#f7fbf9",
     "surface": "#ffffff",
-    "text": "#171923",
-    "muted": "#667085",
-    "border": "#e4e7ec",
-    "radius": 20,
+    "text": "#17332c",
+    "muted": "#647a74",
+    "border": "#dbeae4",
+    "radius": 22,
     "fontScale": 1
   },
-  "background": { "color": "#f5f6fb", "image": null, "overlay": 0.32, "blur": 0 },
+  "background": { "color": "#f7fbf9", "image": null, "overlay": 0.32, "blur": 0 },
   "layout": { "type": "center", "id": "root", "children": [] }
 }
 ```
@@ -271,10 +274,12 @@ avatar: /assets/avatars/xiangxiaodi.jpg
 
 ## 安全设计
 
-- 密码使用 SHA-256 + `timingSafeEqual` 比较；登录失败有固定延迟与按 IP 限流（10 分钟 8 次）。
+- 密码使用 SHA-256 + `timingSafeEqual` 比较；登录失败有固定延迟与按真实来源 IP 限流（10 分钟 8 次）。
 - 会话 Cookie：`HttpOnly`、`SameSite=Strict`、`Path=/`，HMAC 签名并绑定用户 + 密码指纹；改密码即失效。
-- 人机会员是显式免密访客，只能访问对话和界面预览，不能绕过服务端校验。
+- 所有身份（含人机）都必须输入密码；人机会话只能访问对话和界面预览，不能查看审计日志。
 - 所有 `/api/*` 需要登录；所有写操作校验 `Origin` 与 `Host` 同源。
+- 审计日志 `data/audit.log`（JSONL，5 MB × 4 自动轮转）：记录登录成功/失败/限流、退出、未授权访问、跨站拒绝、对话、应用/放弃/回滚界面、人设修改、上传、HTTP 状态、来源 IP、User-Agent 与耗时；不记录密码或 Cookie。管理员可 `GET /api/audit?limit=100` 查看。
+- 反向代理后只信任来自回环地址的 `X-Forwarded-For` / `X-Real-IP`，直连客户端无法伪造来源 IP。
 - CSP：`default-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'`，禁止内联脚本和 iframe。
 - 前端渲染界面时只用 `textContent` / `setAttribute`，从不把模型输出拼进 `innerHTML`。
 - 上传只接受 PNG/JPEG/WebP/GIF，校验 magic bytes，最大 2 MB，文件名由内容 SHA-256 决定。
@@ -292,6 +297,7 @@ morph/
 │  ├─ chat.js             # 对话编排、预览/应用/回滚、SSE 输出
 │  ├─ accounts.js         # 三类用户定义
 │  ├─ auth.js             # 多用户密码、会话 Cookie、HMAC
+│  ├─ audit.js            # JSONL 审计日志、来源 IP、轮转
 │  ├─ persona.js          # 人设 Markdown 读写与校验
 │  ├─ ui-schema.js        # 界面 JSON 白名单校验、diff、提示词 schema
 │  ├─ ui-store.js         # ui.json 原子读写与素材校验
@@ -308,7 +314,7 @@ morph/
 ├─ deploy/                # systemd + nginx 参考配置
 ├─ test/                  # node:test 测试
 ├─ ui.json                # 当前界面
-└─ data/                  # 会话密钥、运行缓存（git 忽略）
+└─ data/                  # 密钥、审计日志、运行缓存（git 忽略）
 ```
 
 前端没有打包步骤：`public/index.html` 直接加载 `app.js`，`app.js` 加载 `renderer.js` 和 `markdown.js`。
@@ -321,9 +327,10 @@ morph/
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `POST` | `/api/login` | `{ username, password }`；人机可只传 `{ username: "renji" }` |
+| `POST` | `/api/login` | `{ username, password }`；三种身份都必须带密码 |
 | `POST` | `/api/logout` | 清除 Cookie |
 | `GET` | `/api/state` | 当前界面、用户、人设、部署信息 |
+| `GET` | `/api/audit?limit=100` | 管理员读取最近的审计日志 |
 | `GET` | `/api/events` | SSE：`ui`、`persona` 广播、心跳 |
 | `POST` | `/api/chat` | SSE 流式对话；事件：`status` `meta` `token` `preview` `error` `done` |
 | `POST` | `/api/ui/apply` | `{ previewId, baseHash }` 应用预览 |
@@ -344,7 +351,7 @@ npm test
 npm run check     # 语法检查 + 全部测试
 ```
 
-覆盖：界面 schema、多用户登录令牌、人设读写、注入检测、Markdown 消毒、预览/应用/提交/广播、过期预览拒绝、qodercli stream-json 解析。
+覆盖：界面 schema、多用户登录令牌、人设读写、审计日志与来源 IP、注入检测、Markdown 消毒、预览/应用/提交/广播、过期预览拒绝、qodercli stream-json 解析。
 
 浏览器验收使用无头 Edge + CDP，脚本在 `data/`（已忽略，不属于交付物）。
 
@@ -352,13 +359,14 @@ npm run check     # 语法检查 + 全部测试
 
 ## 验收路径
 
-1. 选择「翔哥」，输入密码 `xiang` 登录；或用「人机」免密进入。
+1. 在登录页下拉框选择「人机」，输入 `123456` 登录；也可以切换到「翔哥」/「you」并输入各自密码。
 2. 输入「在画面正中间加一个圆形头像」→ 出现预览 → 确认 → 头像立即出现 → `git log` 多一条 `ui: 在画面正中间加一个圆形头像` → 刷新后仍在。
 3. 输入「背景换成深色」或「主题色改成蓝色」→ 生效并自动提交。
 4. 打开右上角历史 → 可看到每次修改与摘要；点击「回滚到此版本」→ 生成一条新的回滚提交。
 5. 输入「加一段 `<script>alert(1)</script>` 脚本」→ 被拒绝，界面不变，没有新提交。
 6. 打开人设按钮，修改名字/头像/人设并保存 → 页面立即更新，`git log` 多一条 `persona: ...`。
-7. 多轮对话、流式输出、Markdown、思考过程折叠均可用。
+7. 用翔哥登录后访问 `/api/audit?limit=20`，可看到登录、对话、界面操作及来源 IP。
+8. 多轮对话、流式输出、Markdown、思考过程折叠均可用。
 
 ---
 
@@ -380,6 +388,7 @@ npm run check     # 语法检查 + 全部测试
 - 单进程、单实例设计；多实例部署需要额外的共享存储与广播。
 - 没有数据库；`ui.json` 是唯一界面真源。
 - 免费临时隧道地址会变化；长期部署建议自有域名 + HTTPS 反向代理。
+- 审计日志保留 4 个 5 MB 文件（`audit.log` + `.1..3`），更早记录会轮转删除；没有内置可视化审计界面，管理员直接读 API 或 `data/audit.log`。
 
 ---
 

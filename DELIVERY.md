@@ -1,10 +1,10 @@
-# MORPH 交付说明（v2）
+# MORPH 交付说明（v3）
 
 ## 交付物
 
 - 本地仓库：`morph/`（含 `.git` 历史）
-- 压缩包：`../morph-v2-delivery.zip`（包含 `.git`，不包含 `data/`、`.env`、Cookie）
-- 默认界面：`ui.json`（浅色，无头像）
+- 压缩包：`../morph-v3-delivery.zip`（包含 `.git`，不包含 `data/`、`.env`、Cookie）
+- 默认界面：`ui.json`（清新浅色、青绿色主题、无头像）
 - 模型后端：默认 `qodercli`，另有 `mock` / `openai` / `cli`
 - 部署参考：`deploy/morph.service`、`deploy/nginx-morph.conf`
 
@@ -14,7 +14,9 @@
 - 备用：<http://8.211.179.165>
 - 服务器：`jp`（阿里云 ECS，公网 IP `8.211.179.165`），应用目录 `/opt/morph`
 - 进程：systemd `morph.service`，监听 `127.0.0.1:3000`；nginx 反向代理 80
-- 账号：翔哥 / `xiang`，you / `you`，人机免密
+- 账号：翔哥 / `xiang`，you / `you`，人机 / `123456`
+- 登录：下拉框选择身份，默认人机；三种身份均需密码
+- 审计：服务端写 `data/audit.log`（JSONL，自动轮转），记录来源 IP、UA、登录、对话、改界面、上传等；管理员可访问 `GET /api/audit?limit=100`
 
 > 已为 `8-211-179-165.sslip.io` 签发 Let's Encrypt 证书，但云服务器安全组目前只放行 80，443 从公网访问会超时，因此演示地址使用 HTTP。放行 443 后重新启用 nginx 的 443 server 即可切换为 HTTPS。`sslip.io` 是免费的 DNS 映射，不是可注册的长期域名。
 
@@ -33,7 +35,7 @@ $env:GIT_BIN='C:\Program Files\Git\cmd\git.exe'
 & 'C:\Program Files\nodejs\node.exe' server.js
 ```
 
-默认账号密码在 `.env` 中用 `XIANG_PASSWORD` / `YOU_PASSWORD` 修改，不要把 `.env` 提交到 git。
+默认账号密码在 `.env` 中用 `XIANG_PASSWORD` / `YOU_PASSWORD` / `RENJI_PASSWORD` 修改，不要把 `.env` 提交到 git。
 
 ## 本机验收结果
 
@@ -41,8 +43,10 @@ $env:GIT_BIN='C:\Program Files\Git\cmd\git.exe'
 
 | 场景 | 结果 |
 | --- | --- |
-| 三类身份：翔哥 / you 密码登录，人机免密 | 通过 |
-| 错误密码拒绝 | 通过（401） |
+| 登录页下拉框选择身份，默认人机 | 通过（选项 renji/xiangge/you，头像与提示同步） |
+| 三人密码登录（翔哥 / you / 人机） | 通过；人机初始密码 `123456`，错误密码 401 |
+| 来源 IP 审计 | 通过（直连记录 `127.0.0.1`；模拟 nginx 转发记录 `203.0.113.88`） |
+| 非管理员读取审计日志 | 通过（403） |
 | 流式多轮对话、Markdown、思考过程折叠 | 通过 |
 | “在画面正中间加一个圆形头像” → 预览 → 确认 → 立即出现 | 通过（预览/应用/自动提交链路） |
 | 刷新页面 / 重启服务后界面保持 | 通过（`ui.json` 持久化） |
@@ -75,14 +79,15 @@ jp 生产验收（qodercli 1.1.106）：
 ## 自动化测试
 
 ```powershell
-node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/qoder.test.js --test-concurrency=1
+node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/persona.test.js test/qoder.test.js test/audit.test.js --test-concurrency=1
 ```
 
-当前结果：**20 个测试全部通过**。覆盖：
+当前结果：**23 个测试全部通过**。覆盖：
 
 - UI schema 白名单、单 chat 插槽、HTML/URL/颜色拒绝、diff 标签
-- 多用户密码/会话签名、Cookie、Malformed Cookie
+- 多用户密码/会话签名、Cookie、管理员标记、Malformed Cookie
 - 人设 Markdown 解析、校验、原子保存
+- 审计日志 JSONL、轮转、来源 IP 信任边界
 - 注入检测、Markdown 消毒
 - SSE 预览 → 应用 → git 提交 → 广播；注入拒绝；过期预览 409
 - qodercli stream-json 解析（assistant / stream_event / result / error）
@@ -90,13 +95,14 @@ node --test test/schema.test.js test/auth.test.js test/security.test.js test/cha
 ## Git 历史（本地）
 
 ```text
+019f1bc feat: 清新界面、登录下拉、人机密码与来源 IP 审计
+8473c3d docs: 更新交付包文件名
+ba9c463 docs: 修正 HTTPS 部署说明
+f95f9d4 fix: 登录页脚本就绪标记，更新生产验收截图
+e9ac86e docs: 更新 jp 在线演示地址与 nginx 配置
 02312b1 feat: 多用户、翔小弟人设与服务器部署
 dde313b docs: 补充交付说明与最终界面截图
 fc92fc6 ui: 删除所有头像，恢复最初的默认界面，不要保留任何头像。
-6876d48 ui: 撤销刚才的改动
-6ced1fd ui: 背景换成深色
-3a1368f ui: 在画面正中间加一个圆形头像
-d5ed204 feat: MORPH 可自改界面的 AI 对话应用
 ```
 
 - 每个 UI commit 只改 `ui.json`；上传头像时只额外加入被引用的素材。
@@ -118,4 +124,5 @@ d5ed204 feat: MORPH 可自改界面的 AI 对话应用
 - 单进程、单实例；多实例需要共享 `ui.json` 与广播。
 - 默认 qoder 依赖本机 `qodercli` 登录；没有 Qoder 账号时用 `mock`。
 - 免费临时隧道地址会变化；长期部署建议自有域名 + HTTPS。
+- 审计日志最多保留 4 个 5 MB 文件（`audit.log` + `.1..3`），更早记录会轮转删除。
 - 浏览器验收脚本在 `data/`（已忽略），未作为产品代码交付。

@@ -19,13 +19,13 @@ export const BUTTON_ACTIONS = ['new-chat', 'open-history', 'logout'];
 
 export const LIGHT_THEME = Object.freeze({
   mode: 'light',
-  accent: '#4f46e5',
-  background: '#f5f6fb',
+  accent: '#0d9488',
+  background: '#f7fbf9',
   surface: '#ffffff',
-  text: '#171923',
-  muted: '#667085',
-  border: '#e4e7ec',
-  radius: 20,
+  text: '#17332c',
+  muted: '#647a74',
+  border: '#dbeae4',
+  radius: 22,
   fontScale: 1,
 });
 

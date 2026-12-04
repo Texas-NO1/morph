@@ -8,9 +8,9 @@ export const DEFAULT_UI = {
   version: UI_VERSION,
   theme: { ...LIGHT_THEME },
   background: {
-    color: '#f5f6fb',
+    color: '#f7fbf9',
     image: null,
-    overlay: 0.32,
+    overlay: 0.2,
     blur: 0,
   },
   layout: {
@@ -18,33 +18,33 @@ export const DEFAULT_UI = {
     id: 'root',
     gap: 0,
     padding: 32,
-    maxWidth: 1100,
+    maxWidth: 1040,
     children: [
       {
         type: 'column',
         id: 'stage',
-        gap: 18,
+        gap: 16,
         padding: 0,
-        maxWidth: 900,
+        maxWidth: 920,
         children: [
           {
             type: 'text',
             id: 'brand',
-            text: 'MORPH',
+            text: 'MORPH · 翔小弟',
             variant: 'brand',
             align: 'center',
           },
           {
             type: 'text',
             id: 'headline',
-            text: '说一句话，界面自己长出来。',
+            text: '想要什么界面，说一声就好。',
             variant: 'h1',
             align: 'center',
           },
           {
             type: 'text',
             id: 'subline',
-            text: '直接描述你想要的界面；改动会先预览，确认后写入 git。',
+            text: '翔小弟会先给预览，确认后立即生效，并自动写入 git。',
             variant: 'caption',
             align: 'center',
           },
