@@ -8,6 +8,10 @@
 
 MORPH 会把它识别为界面修改指令，生成一份结构化的界面预览；确认后立即应用到所有打开的页面、持久化到 `ui.json`，并自动创建一个只包含界面配置和素材的 git commit。
 
+![登录页](docs/screenshots/login.png)
+
+![默认界面](docs/screenshots/home.png)
+
 ---
 
 ## 功能
@@ -89,7 +93,7 @@ node server.js
 
 ```bash
 qodercli login       # 首次使用
-qodercli status      # 应显示 Account: ...
+qodercli status      # 应显示 Username: ...
 ```
 
 ```bash
