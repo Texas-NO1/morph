@@ -10,6 +10,9 @@ MORPH 会把它识别为界面修改指令，生成一份结构化的界面预�
 
 底层默认由 **qodercli / 翔小弟** 提供对话与界面规划能力。
 
+- GitHub：https://github.com/Texas-NO1/morph
+- 在线演示：http://8-211-179-165.sslip.io（当前仅 HTTP）
+
 ![登录页](docs/screenshots/login.png)
 
 ![默认界面](docs/screenshots/home.png)
