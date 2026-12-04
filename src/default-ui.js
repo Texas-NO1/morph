@@ -37,14 +37,14 @@ export const DEFAULT_UI = {
           {
             type: 'text',
             id: 'headline',
-            text: '想要什么界面，说一声就好。',
+            text: '我不是大肥鱼。',
             variant: 'h1',
             align: 'center',
           },
           {
             type: 'text',
             id: 'subline',
-            text: '翔小弟会先给预览，确认后立即生效，并自动写入 git。',
+            text: '一个会聊天、能办事的 Agent；这个页面，也能按你的话重新长出来。',
             variant: 'caption',
             align: 'center',
           },

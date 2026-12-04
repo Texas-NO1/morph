@@ -35,7 +35,7 @@ const state = {
   ui: null,
   hash: null,
   commit: null,
-  modelLabel: 'MORPH ENGINE',
+  modelLabel: '在线',
   messages: [],
   sessionKey: '',
   attachments: [],
@@ -947,7 +947,6 @@ async function uploadPersonaAvatar(file) {
 /* ────────────────────────────── App shell ────────────────────────────── */
 
 function applySnapshot(snapshot) {
-  state.modelLabel = `${snapshot.model.provider} · ${snapshot.model.name}`;
   state.hash = snapshot.hash;
   state.commit = snapshot.commit;
   state.user = snapshot.user || state.user;
