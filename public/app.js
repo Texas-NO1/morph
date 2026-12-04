@@ -383,6 +383,12 @@ function messageElement(message) {
     bubble.append(markdown);
   }
   body.append(bubble);
+  if (message.role === 'assistant' && message.error && message.retryable) {
+    const retry = el('button', 'retry-btn', '重新发送');
+    retry.type = 'button';
+    retry.addEventListener('click', () => retryMessage(message.id));
+    body.append(retry);
+  }
 
   const meta = el('div', 'msg-meta');
   meta.append(el('span', '', message.role === 'user' ? (state.user?.name || '你') : persona.name));
@@ -540,6 +546,31 @@ async function handleFiles(files) {
 
 /* ────────────────────────────── Chat requests ────────────────────────────── */
 
+function networkError(error) {
+  return !error?.status && /failed to fetch|networkerror|load failed|network request failed/i.test(String(error?.message || ''));
+}
+
+function friendlyError(error) {
+  if (networkError(error)) return '网络连接中断，服务没有收到这条消息。请检查网络后点“重新发送”。';
+  return String(error?.message || '请求失败，请稍后重试。');
+}
+
+function retryMessage(messageId) {
+  if (state.busy) return;
+  const assistantIndex = state.messages.findIndex((message) => message.id === messageId);
+  if (assistantIndex < 0) return;
+  let userIndex = assistantIndex - 1;
+  while (userIndex >= 0 && state.messages[userIndex].role !== 'user') userIndex -= 1;
+  if (userIndex < 0) return;
+  const userMessage = state.messages[userIndex];
+  const attachments = Array.isArray(userMessage.attachments) ? userMessage.attachments.slice() : [];
+  state.messages.splice(userIndex, assistantIndex - userIndex + 1);
+  renderMessages();
+  state.attachments = attachments;
+  renderComposerAttachments();
+  sendMessage(userMessage.content);
+}
+
 async function sendMessage(forcedText) {
   if (state.busy) return;
   const text = String(typeof forcedText === 'string' ? forcedText : state.els?.input.value ?? '').trim();
@@ -579,6 +610,7 @@ async function sendMessage(forcedText) {
     attachments: [],
     time: Date.now(),
     error: false,
+    retryable: false,
     streaming: true,
   };
   state.messages.push(assistant);
@@ -644,12 +676,14 @@ async function sendMessage(forcedText) {
       location.replace('/');
       return;
     }
-    streamError = error.message;
+    streamError = friendlyError(error);
+    assistant.retryable = networkError(error) || !error.status || error.status >= 500;
   } finally {
     assistant.streaming = false;
     if (!sawDone) {
       assistant.content = streamError || reply || '连接中断，请重试。';
       assistant.error = true;
+      assistant.retryable = true;
     }
     if (streamError && !assistant.content) assistant.content = streamError;
     refreshMessage(assistant);

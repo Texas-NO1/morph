@@ -395,6 +395,21 @@ code, pre { font-family: var(--mono); }
 }
 .ui-root[data-mode="dark"] .msg.user .bubble { color: #0b1020; }
 .bubble.is-error { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.09); }
+.msg.is-error .bubble { border-color: rgba(220, 38, 38, 0.32); background: rgba(254, 242, 242, 0.9); }
+.retry-btn {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 7px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.retry-btn:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 .bubble .stream-text { white-space: pre-wrap; }
 .msg-meta { display: flex; align-items: center; gap: 8px; padding: 0 3px; }
 .msg-meta span { font-size: 0.64rem; color: var(--muted); letter-spacing: 0.04em; }
