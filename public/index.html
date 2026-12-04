@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>MORPH</title>
+  <link rel="icon" href="/assets/placeholder-avatar.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="app-body">
+  <div id="boot" class="boot">
+    <span class="boot-mark">M</span>
+    <span class="boot-text">正在读取界面…</span>
+  </div>
+
+  <main id="ui-root" class="ui-root" hidden aria-live="polite"></main>
+
+  <div id="preview-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-preview></div>
+    <section class="modal-card preview-card" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">界面预览</p>
+          <h2 id="preview-title">确认这次改动</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-preview aria-label="关闭预览">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div id="preview-summary" class="preview-summary"></div>
+      <div class="preview-stage">
+        <div id="preview-root" class="preview-root"></div>
+        <span class="preview-stamp">PREVIEW</span>
+      </div>
+      <footer class="modal-foot">
+        <p class="modal-note">确认后会立即应用到所有打开的页面，并产生一条 git 提交。</p>
+        <div class="modal-actions">
+          <button id="preview-discard" class="btn-ghost" type="button">放弃</button>
+          <button id="preview-apply" class="btn-primary" type="button">确认应用并提交</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <div id="history-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="history-drawer" class="history-drawer" hidden aria-label="修改历史">
+    <header class="drawer-head">
+      <div>
+        <p class="eyebrow">GIT HISTORY</p>
+        <h2>修改历史</h2>
+      </div>
+      <button id="history-close" class="icon-btn" type="button" aria-label="关闭历史">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <p class="drawer-note">回滚会创建一个<strong>新的提交</strong>，不会改写已有历史。</p>
+    <div id="history-list" class="history-list"></div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

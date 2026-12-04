@@ -1,0 +1,22 @@
+# secrets & runtime state — never commit
+.env
+.env.*
+!.env.example
+data/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# temp files
+*.tmp
+*.temp
+.cache/
+coverage/

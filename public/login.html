@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>MORPH · 登录</title>
+  <link rel="icon" href="/assets/placeholder-avatar.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="login-body">
+  <div class="login-aurora" aria-hidden="true"></div>
+  <main class="login-wrap">
+    <section class="login-card">
+      <div class="login-brand">
+        <span class="brand-mark">M</span>
+        <span class="brand-word">MORPH</span>
+      </div>
+      <p class="login-eyebrow">A CONVERSATION THAT RESHAPES ITSELF</p>
+      <h1>说一句话，<br>界面自己长出来。</h1>
+      <p class="login-lede">用自然语言修改这个对话界面。每次改动先预览，确认后立即生效，并自动写入 git。</p>
+
+      <form id="login-form" class="login-form" method="post" action="/api/login" novalidate>
+        <label for="password">访问密码</label>
+        <div class="password-row">
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 placeholder="输入启动时显示的密码" maxlength="200" required autofocus>
+          <button id="login-submit" class="btn-primary" type="submit">进入</button>
+        </div>
+        <p id="login-error" class="form-error" role="alert" aria-live="polite"></p>
+      </form>
+
+      <div class="login-foot">
+        <span class="pulse-dot"></span>
+        <span>密码在启动日志或 <code>data/password.txt</code> 中</span>
+      </div>
+    </section>
+    <aside class="login-aside" aria-hidden="true">
+      <div class="glass-stack stack-a">
+        <span class="stack-label">UI / JSON</span>
+        <div class="stack-line wide"></div>
+        <div class="stack-line"></div>
+        <div class="stack-line short"></div>
+        <div class="stack-chip">avatar · circle · 88</div>
+      </div>
+      <div class="glass-stack stack-b">
+        <span class="stack-label">git log</span>
+        <div class="commit-row"><span class="commit-dot"></span><span>ui: 在画面正中间加一个圆形头像</span></div>
+        <div class="commit-row"><span class="commit-dot"></span><span>ui: 背景换成深色</span></div>
+        <div class="commit-row muted"><span class="commit-dot"></span><span>ui: 恢复默认界面</span></div>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="/login.js"></script>
+</body>
+</html>

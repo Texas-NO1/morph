@@ -1,0 +1,23 @@
+{
+  "name": "morph-ui-chat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MORPH — 一个可以用自然语言修改自身界面的 AI 对话应用",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/qoder.test.js --test-concurrency=1",
+    "check": "node --check server.js && node --check public/app.js && node --check public/renderer.js && node --check public/markdown.js && node --check src/model/qoder.js && node --test test/schema.test.js test/auth.test.js test/security.test.js test/chat.test.js test/qoder.test.js --test-concurrency=1"
+  },
+  "keywords": [
+    "generative-ui",
+    "self-modifying",
+    "chat",
+    "zero-dependency"
+  ],
+  "license": "MIT"
+}
