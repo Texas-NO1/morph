@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { findAccount } from './accounts.js';
 
 const COOKIE_NAME = 'morph_session';
 
@@ -8,6 +9,10 @@ function base64url(input) {
 
 function digest(value) {
   return crypto.createHash('sha256').update(String(value), 'utf8').digest();
+}
+
+function fingerprintFor(account) {
+  return digest(`${account.id}\0${account.password ?? 'guest'}`).subarray(0, 10).toString('hex');
 }
 
 export function parseCookies(header = '') {
@@ -27,15 +32,55 @@ export function parseCookies(header = '') {
   return out;
 }
 
-export function createAuth({ password, secret, ttlMs, secure = false, cookieName = COOKIE_NAME }) {
-  const passwordDigest = digest(password);
+/**
+ * Multi-user session auth.  Accounts are fixed and small; the signed cookie
+ * carries only the account id, while its fingerprint invalidates sessions if
+ * that account's password is changed.
+ */
+export function createAuth({ accounts, password, secret, ttlMs, secure = false, cookieName = COOKIE_NAME }) {
+  const list = Array.isArray(accounts) && accounts.length
+    ? accounts
+    : [{
+      id: 'owner',
+      name: 'MORPH',
+      aliases: ['owner'],
+      avatar: '/assets/avatars/xiangxiaodi.jpg',
+      password: String(password ?? ''),
+      guest: false,
+    }];
+  const byId = new Map(list.map((account) => [account.id, account]));
+  const fingerprints = new Map(list.map((account) => [account.id, fingerprintFor(account)]));
   const key = digest(secret);
-  const passwordFingerprint = passwordDigest.subarray(0, 10).toString('hex');
 
-  function verifyPassword(input) {
-    if (typeof input !== 'string' || input.length === 0 || input.length > 256) return false;
+  function publicUser(account) {
+    return account ? {
+      id: account.id,
+      name: account.name,
+      avatar: account.avatar,
+      guest: Boolean(account.guest),
+    } : null;
+  }
+
+  function verifyCredentials(username, input) {
+    const account = findAccount(list, username) || findAccount(list, 'xiangge');
+    if (!account) return null;
+    if (account.guest) return publicUser(account);
+    if (typeof input !== 'string' || input.length === 0 || input.length > 256) return null;
+    const expected = digest(account.password);
     const candidate = digest(input);
-    return crypto.timingSafeEqual(candidate, passwordDigest);
+    if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) return null;
+    return publicUser(account);
+  }
+
+  // Backward-compatible helper (single shared password) used by older tests.
+  function verifyPassword(input) {
+    return list.some((account) => {
+      if (account.guest) return false;
+      if (typeof input !== 'string' || input.length === 0 || input.length > 256) return false;
+      const expected = digest(account.password);
+      const candidate = digest(input);
+      return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+    });
   }
 
   function sign(payload) {
@@ -44,34 +89,54 @@ export function createAuth({ password, secret, ttlMs, secure = false, cookieName
     return `${body}.${mac}`;
   }
 
-  function issueToken(now = Date.now()) {
+  function issueToken(userOrNow = null, nowArg) {
+    let account;
+    let now = nowArg ?? Date.now();
+    if (typeof userOrNow === 'number') {
+      now = userOrNow;
+      account = list[0];
+    } else {
+      const id = typeof userOrNow === 'string' ? userOrNow : userOrNow?.id;
+      account = byId.get(id) || list[0];
+    }
     return sign({
-      v: 1,
+      v: 2,
+      uid: account.id,
       exp: now + ttlMs,
-      pfp: passwordFingerprint,
+      pfp: fingerprints.get(account.id),
       nonce: crypto.randomBytes(9).toString('base64url'),
     });
   }
 
   function verifyToken(token, now = Date.now()) {
-    if (typeof token !== 'string' || token.length > 1024) return false;
+    if (typeof token !== 'string' || token.length > 1024) return null;
     const dot = token.indexOf('.');
-    if (dot < 1) return false;
+    if (dot < 1) return null;
     const body = token.slice(0, dot);
     const mac = token.slice(dot + 1);
     const expected = crypto.createHmac('sha256', key).update(body).digest('base64url');
     const a = Buffer.from(mac);
     const b = Buffer.from(expected);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     let payload;
     try {
       payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     } catch {
-      return false;
+      return null;
     }
-    if (!payload || payload.v !== 1 || payload.pfp !== passwordFingerprint) return false;
-    if (!Number.isFinite(payload.exp) || payload.exp < now) return false;
-    return true;
+    if (!payload || payload.v !== 2 || typeof payload.uid !== 'string') return null;
+    if (!Number.isFinite(payload.exp) || payload.exp < now) return null;
+    if (payload.pfp !== fingerprints.get(payload.uid)) return null;
+    return publicUser(byId.get(payload.uid));
+  }
+
+  function userFromRequest(req) {
+    const token = parseCookies(req.headers.cookie || '')[cookieName];
+    return verifyToken(token);
+  }
+
+  function isAuthenticated(req) {
+    return Boolean(userFromRequest(req));
   }
 
   function cookieOptions() {
@@ -97,18 +162,16 @@ export function createAuth({ password, secret, ttlMs, secure = false, cookieName
     return parts.join('; ');
   }
 
-  function isAuthenticated(req) {
-    const token = parseCookies(req.headers.cookie || '')[cookieName];
-    return verifyToken(token);
-  }
-
   return {
     cookieName,
+    accounts: list.map(publicUser),
+    verifyCredentials,
     verifyPassword,
     issueToken,
     verifyToken,
     setCookieHeader,
     clearCookieHeader,
+    userFromRequest,
     isAuthenticated,
     ttlMs,
   };

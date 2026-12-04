@@ -1,31 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { buildAccounts } from '../src/accounts.js';
 import { createAuth, parseCookies } from '../src/auth.js';
 
-test('auth tokens are signed, expiring and password-bound', () => {
-  const auth = createAuth({ password: 'correct horse', secret: 's'.repeat(40), ttlMs: 60_000 });
-  const token = auth.issueToken(1000);
-  assert.equal(auth.verifyToken(token, 2000), true);
-  assert.equal(auth.verifyToken(token, 1000 + 60_001), false);
-  assert.equal(auth.verifyToken(`${token}x`, 2000), false);
-  assert.equal(auth.verifyToken('not-a-token', 2000), false);
+function makeAuth(overrides = {}) {
+  const accounts = buildAccounts({ XIANG_PASSWORD: 'correct horse', YOU_PASSWORD: 'you-pass' });
+  return createAuth({
+    accounts,
+    secret: 's'.repeat(40),
+    ttlMs: 60_000,
+    ...overrides,
+  });
+}
 
-  const other = createAuth({ password: 'different password', secret: 's'.repeat(40), ttlMs: 60_000 });
-  assert.equal(other.verifyToken(token, 2000), false);
+test('auth tokens are signed, expiring and bound to one account', () => {
+  const auth = makeAuth();
+  const token = auth.issueToken('xiangge', 1000);
+  assert.equal(auth.verifyToken(token, 2000)?.id, 'xiangge');
+  assert.equal(auth.verifyToken(token, 1000 + 60_001), null);
+  assert.equal(auth.verifyToken(`${token}x`, 2000), null);
+  assert.equal(auth.verifyToken('not-a-token', 2000), null);
+
+  const otherPassword = createAuth({
+    accounts: buildAccounts({ XIANG_PASSWORD: 'different password', YOU_PASSWORD: 'you-pass' }),
+    secret: 's'.repeat(40),
+    ttlMs: 60_000,
+  });
+  assert.equal(otherPassword.verifyToken(token, 2000), null);
 });
 
-test('password check is exact and a header token authenticates a request', () => {
-  const auth = createAuth({ password: 'morph-test', secret: 'k'.repeat(40), ttlMs: 60_000 });
-  assert.equal(auth.verifyPassword('morph-test'), true);
-  assert.equal(auth.verifyPassword('morph-tes'), false);
-  assert.equal(auth.verifyPassword(''), false);
-  assert.equal(auth.verifyPassword(null), false);
+test('credentials select the right user and reject wrong passwords', () => {
+  const auth = makeAuth();
+  assert.equal(auth.verifyCredentials('翔哥', 'correct horse')?.id, 'xiangge');
+  assert.equal(auth.verifyCredentials('xiang', 'correct horse')?.id, 'xiangge');
+  assert.equal(auth.verifyCredentials('you', 'you-pass')?.id, 'you');
+  assert.equal(auth.verifyCredentials('人机', '')?.id, 'renji');
+  assert.equal(auth.verifyCredentials('guest', 'anything')?.id, 'renji');
+  assert.equal(auth.verifyCredentials('翔哥', 'wrong'), null);
+  assert.equal(auth.verifyCredentials('you', ''), null);
+  assert.equal(auth.verifyPassword('you-pass'), true);
+  assert.equal(auth.verifyPassword('nope'), false);
+});
 
-  const token = auth.issueToken();
+test('issued cookies authenticate the matching user only', () => {
+  const auth = makeAuth();
+  const token = auth.issueToken('you');
   const cookie = auth.setCookieHeader(token);
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Strict/);
+
   const req = { headers: { cookie: `other=1; ${auth.cookieName}=${token}` } };
+  assert.equal(auth.userFromRequest(req)?.id, 'you');
   assert.equal(auth.isAuthenticated(req), true);
   assert.equal(auth.isAuthenticated({ headers: { cookie: auth.clearCookieHeader() } }), false);
 });

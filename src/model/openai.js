@@ -67,8 +67,8 @@ export function createOpenAiModel(config) {
   return {
     provider: 'openai',
     model,
-    async plan({ messages, ui, attachments = [], validationErrors = [] }) {
-      const chatMessages = buildModelMessages({ messages, ui, attachments, validationErrors });
+    async plan({ messages, ui, attachments = [], validationErrors = [], persona = null, runtime = null }) {
+      const chatMessages = buildModelMessages({ messages, ui, attachments, validationErrors, persona, runtime });
       const body = {
         model,
         messages: chatMessages,

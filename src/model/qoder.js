@@ -179,8 +179,8 @@ export function createQoderModel(config) {
   return {
     provider: 'qoder',
     model: config.qoderModel || 'qodercli',
-    async plan({ messages, ui, attachments = [], validationErrors = [], onToken = null }) {
-      const modelMessages = buildModelMessages({ messages, ui, attachments, validationErrors });
+    async plan({ messages, ui, attachments = [], validationErrors = [], persona = null, runtime = null, onToken = null }) {
+      const modelMessages = buildModelMessages({ messages, ui, attachments, validationErrors, persona, runtime });
       let prompt = modelMessages
         .map((message) => `### ${message.role}\n${message.content}`)
         .join('\n\n');

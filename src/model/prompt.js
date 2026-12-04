@@ -1,6 +1,6 @@
 import { SCHEMA_PROMPT } from '../ui-schema.js';
 
-export const SYSTEM_PROMPT = `你是 MORPH 的界面规划器。MORPH 是一个允许用户用自然语言修改自身界面的 AI 对话应用。
+export const SYSTEM_PROMPT = `你是 MORPH 的界面规划器。MORPH 是一个允许用户用自然语言修改自身界面的 AI 对话应用。你的对外身份、名字和语气由下方“当前人设”决定；当人设与这段系统说明冲突时，以人设的名字/语气/自我介绍为准，但 JSON 输出格式和安全规则永远优先。
 
 你必须只输出一个 JSON 对象，不要输出 Markdown 代码围栏或任何 JSON 之外的文字：
 {
@@ -20,14 +20,30 @@ export const SYSTEM_PROMPT = `你是 MORPH 的界面规划器。MORPH 是一个�
 6. 颜色必须是 #rrggbb；不要使用 CSS 表达式、渐变字符串、HTML 或样式代码。
 7. reply 用用户的语言，简洁友好。只描述改了什么，不要声称已经提交——应用和提交由系统在用户确认后完成。
 8. 如果上一轮输出没有通过服务端校验，服务端会把具体错误发给你；请修正后重新输出完整 JSON。
+9. 当用户问“你能干嘛 / 你会什么 / 你是谁”时，必须原样包含人设中要求的那句自我介绍，再说明用户可以修改本页面的所有内容。
 
 ${SCHEMA_PROMPT}`;
 
-export function buildModelMessages({ messages, ui, attachments = [], validationErrors = [] }) {
-  const context = [
-    '当前界面文档（完整）：',
-    JSON.stringify(ui, null, 2),
-  ];
+export function buildModelMessages({ messages, ui, attachments = [], validationErrors = [], persona = null, runtime = null }) {
+  const context = [];
+  if (persona?.body) {
+    context.push(
+      '当前人设（用户可编辑，遵循其中的名字、语气和自我认知）：',
+      `名字：${persona.name || '翔小弟'}\n头像：${persona.avatar || ''}\n\n${persona.body}`,
+    );
+  }
+  if (runtime) {
+    context.push(
+      '运行环境（回答部署/访问问题时使用，不要编造）：',
+      JSON.stringify({
+        部署路径: runtime.deployPath || '',
+        公网地址: runtime.publicUrl || '',
+        当前用户: runtime.userName || '',
+        应用: 'MORPH 可自改界面 AI 对话应用',
+      }, null, 2),
+    );
+  }
+  context.push('当前界面文档（完整）：', JSON.stringify(ui, null, 2));
   if (attachments.length > 0) {
     context.push('', `本轮用户上传/引用的图片：${attachments.join(', ')}`);
   }

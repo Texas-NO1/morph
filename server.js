@@ -12,6 +12,7 @@ import { GitError, createGit } from './src/git.js';
 import { mimeForFile, imageNameFor, detectImage } from './src/images.js';
 import { createModel } from './src/model/index.js';
 import { createPendingStore } from './src/pending.js';
+import { createPersonaStore, publicPersona } from './src/persona.js';
 import { createEventHub } from './src/sse.js';
 import { createUiStore, UiError } from './src/ui-store.js';
 
@@ -212,19 +213,21 @@ async function serveFile(res, file, { cache = 'no-cache', status = 200, head = f
 
 export async function createApp(config) {
   const auth = createAuth({
-    password: config.password,
+    accounts: config.accounts,
     secret: config.sessionSecret,
     ttlMs: config.sessionTtlMs,
     secure: config.cookieSecure,
   });
   const store = createUiStore({ uiFile: config.uiFile, uploadsDir: config.uploadsDir });
   await store.ensure();
+  const personaStore = createPersonaStore({ root: config.root });
+  await personaStore.read();
   const git = createGit({ root: config.root, gitBin: config.gitBin });
   await git.assertRepository();
   const model = createModel({ ...config.model, provider: config.model.provider, timeoutMs: config.model.timeoutMs });
   const pending = createPendingStore();
   const hub = createEventHub();
-  const chat = createChatService({ store, model, pending, git, hub, config });
+  const chat = createChatService({ store, model, pending, git, hub, config, personaStore });
   const loginLimiter = createLoginLimiter();
   const publicDir = config.publicDir;
   const uploadsDir = config.uploadsDir;
@@ -265,21 +268,35 @@ export async function createApp(config) {
           return;
         }
         const body = await readJson(req, 16 * 1024);
-        if (!auth.verifyPassword(body.password)) {
+        const user = auth.verifyCredentials(body.username ?? body.account ?? '', body.password);
+        if (!user) {
           loginLimiter.fail(req);
           await new Promise((resolve) => setTimeout(resolve, 250));
-          sendJson(res, 401, { error: '密码不正确', code: 'BAD_PASSWORD' });
+          sendJson(res, 401, { error: '账号或密码不正确', code: 'BAD_CREDENTIALS' });
           return;
         }
         loginLimiter.reset(req);
-        res.setHeader('Set-Cookie', auth.setCookieHeader(auth.issueToken()));
-        sendJson(res, 200, { ok: true });
+        res.setHeader('Set-Cookie', auth.setCookieHeader(auth.issueToken(user)));
+        sendJson(res, 200, { ok: true, user });
         return;
       }
 
       if (method === 'POST' && pathname === '/api/logout') {
         res.setHeader('Set-Cookie', auth.clearCookieHeader());
         sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if ((method === 'GET' || method === 'HEAD') && pathname.startsWith('/assets/avatars/')) {
+        const name = pathname.slice('/assets/avatars/'.length);
+        if (!/^[a-z0-9-]+\.(?:png|jpg|jpeg|webp)$/i.test(name)) {
+          sendText(res, 404, 'Not found');
+          return;
+        }
+        await serveFile(res, path.join(config.root, 'assets', 'avatars', name), {
+          cache: 'public, max-age=86400',
+          head: method === 'HEAD',
+        });
         return;
       }
 
@@ -332,6 +349,7 @@ export async function createApp(config) {
         sendJson(res, 403, { error: '跨站请求被拒绝', code: 'BAD_ORIGIN' });
         return;
       }
+      const currentUser = auth.userFromRequest(req);
 
       // Uploaded images are private to the signed-in user.  Public static
       // files (CSS/JS/icons) were already served above, before the login page
@@ -355,7 +373,50 @@ export async function createApp(config) {
 
       if (method === 'GET' && pathname === '/api/state') {
         const snapshot = await chat.state();
-        sendJson(res, 200, snapshot);
+        const persona = await personaStore.read();
+        sendJson(res, 200, {
+          ...snapshot,
+          user: currentUser,
+          persona: publicPersona(persona),
+          deployPath: config.deployPath,
+          publicUrl: config.publicUrl,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/persona') {
+        sendJson(res, 200, { ok: true, persona: publicPersona(await personaStore.read()) });
+        return;
+      }
+
+      if (method === 'PUT' && pathname === '/api/persona') {
+        const body = await readJson(req, 256 * 1024);
+        const before = await personaStore.read();
+        let saved;
+        try {
+          saved = await personaStore.save(body);
+        } catch (error) {
+          throw new HttpError(400, error.message, { code: error.code || 'BAD_PERSONA', details: error.details || [] });
+        }
+        let commit = null;
+        try {
+          commit = await git.commitPersona({
+            userMessage: body.userMessage || `更新 ${saved.name} 的人设`,
+            summary: body.summary || '修改翔小弟人设/头像',
+            avatar: saved.avatar,
+          });
+        } catch (error) {
+          if (error.code === 'NO_CHANGES') {
+            sendJson(res, 200, { ok: true, changed: false, persona: publicPersona(saved), commit: null });
+            return;
+          }
+          await fsp.writeFile(personaStore.path, before.md, 'utf8').catch(() => {});
+          if (error instanceof GitError) throw error;
+          throw new HttpError(500, '人设提交失败，修改已撤销', { code: 'PERSONA_COMMIT_FAILED' });
+        }
+        const persona = publicPersona(saved);
+        hub.broadcast('persona', { persona, commit: commit.short });
+        sendJson(res, 200, { ok: true, changed: true, persona, commit: commit.short });
         return;
       }
 
@@ -384,6 +445,7 @@ export async function createApp(config) {
           messages: body.messages,
           attachments: body.attachments,
           res,
+          user: currentUser,
         });
         return;
       }
@@ -493,7 +555,7 @@ export async function createApp(config) {
     });
   }
 
-  return { app, chat, store, git, hub, model, auth, listen, close, config };
+  return { app, chat, store, git, hub, model, auth, personaStore, listen, close, config };
 }
 
 async function main() {
@@ -504,8 +566,9 @@ async function main() {
   console.log('');
   console.log('  MORPH · 可自改界面的 AI 对话应用');
   console.log(`  URL:      ${address.url}`);
-  console.log(`  Password: ${config.password}${config.generatedPassword ? '  (generated, also in data/password.txt)' : ''}`);
+  console.log('  Users:    翔哥 (xiang) / you (you) / 人机 (免密)');
   console.log(`  Model:    ${app.model.provider} / ${app.model.model}`);
+  console.log(`  Deploy:   ${config.deployPath}${config.publicUrl ? ` · ${config.publicUrl}` : ''}`);
   console.log(`  Git:      ${gitVersion} @ ${config.root}`);
   console.log('');
   const shutdown = async () => {

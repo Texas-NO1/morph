@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>MORPH · 登录</title>
-  <link rel="icon" href="/assets/placeholder-avatar.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/avatars/renji.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="login-body">
@@ -18,13 +18,29 @@
       </div>
       <p class="login-eyebrow">A CONVERSATION THAT RESHAPES ITSELF</p>
       <h1>说一句话，<br>界面自己长出来。</h1>
-      <p class="login-lede">用自然语言修改这个对话界面。每次改动先预览，确认后立即生效，并自动写入 git。</p>
+      <p class="login-lede">翔小弟在这里等你。选一个身份进入，用自然语言改界面；每次改动先预览，确认后生效并自动写入 git。</p>
+
+      <div class="account-list" id="account-list" role="radiogroup" aria-label="选择登录身份">
+        <button type="button" class="account-card is-active" data-account="xiangge" data-guest="false" role="radio" aria-checked="true">
+          <img src="/assets/avatars/xiangge.jpg" alt="翔哥" width="46" height="46">
+          <span class="account-copy"><strong>翔哥</strong><small>xiang</small></span>
+        </button>
+        <button type="button" class="account-card" data-account="you" data-guest="false" role="radio" aria-checked="false">
+          <img src="/assets/avatars/you.jpg" alt="you" width="46" height="46">
+          <span class="account-copy"><strong>you</strong><small>you</small></span>
+        </button>
+        <button type="button" class="account-card" data-account="renji" data-guest="true" role="radio" aria-checked="false">
+          <img src="/assets/avatars/renji.png" alt="人机" width="46" height="46">
+          <span class="account-copy"><strong>人机</strong><small>免密进入</small></span>
+        </button>
+      </div>
 
       <form id="login-form" class="login-form" method="post" action="/api/login" novalidate>
-        <label for="password">访问密码</label>
+        <input id="username" name="username" type="hidden" value="xiangge">
+        <label for="password" id="password-label">翔哥的密码</label>
         <div class="password-row">
           <input id="password" name="password" type="password" autocomplete="current-password"
-                 placeholder="输入启动时显示的密码" maxlength="200" required autofocus>
+                 placeholder="输入密码" maxlength="200" required autofocus>
           <button id="login-submit" class="btn-primary" type="submit">进入</button>
         </div>
         <p id="login-error" class="form-error" role="alert" aria-live="polite"></p>
@@ -32,7 +48,7 @@
 
       <div class="login-foot">
         <span class="pulse-dot"></span>
-        <span>密码在启动日志或 <code>data/password.txt</code> 中</span>
+        <span>翔哥 / you 使用密码，人机免密 · 密码可在 <code>.env</code> 中修改</span>
       </div>
     </section>
     <aside class="login-aside" aria-hidden="true">
@@ -47,7 +63,7 @@
         <span class="stack-label">git log</span>
         <div class="commit-row"><span class="commit-dot"></span><span>ui: 在画面正中间加一个圆形头像</span></div>
         <div class="commit-row"><span class="commit-dot"></span><span>ui: 背景换成深色</span></div>
-        <div class="commit-row muted"><span class="commit-dot"></span><span>ui: 恢复默认界面</span></div>
+        <div class="commit-row muted"><span class="commit-dot"></span><span>persona: 更新翔小弟的人设</span></div>
       </div>
     </aside>
   </main>

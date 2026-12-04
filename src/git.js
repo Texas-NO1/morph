@@ -4,6 +4,7 @@ import path from 'node:path';
 
 const UI_PATH = 'ui.json';
 const ASSET_RE = /^\/assets\/uploads\/[a-f0-9]{64}\.(?:png|jpg|webp|gif)$/;
+const AVATAR_RE = /^\/assets\/(?:avatars\/[a-z0-9-]+\.(?:png|jpg|jpeg|webp)|uploads\/[a-f0-9]{64}\.(?:png|jpg|webp|gif))$/;
 const HASH_RE = /^[0-9a-f]{7,40}$/;
 
 export class GitError extends Error {
@@ -254,6 +255,51 @@ export function createGit({ root, gitBin = 'git' }) {
     return { hash, short: hash.slice(0, 7), message, paths };
   }
 
+  async function commitPersona({ userMessage = '更新翔小弟人设', summary = '修改人设', avatar = '' } = {}) {
+    const paths = ['persona/xiangxiaodi.md'];
+    if (typeof avatar === 'string' && AVATAR_RE.test(avatar)) {
+      const match = /^\/assets\/(.+)$/.exec(avatar);
+      if (match) paths.push(path.posix.join('assets', match[1]));
+    }
+    const unique = [...new Set(paths)];
+    await run(['add', '--', ...unique]);
+    const diff = await run(['diff', '--cached', '--quiet', '--', ...unique], { allowFailure: true });
+    if (diff.code === 0) {
+      await run(['reset', '--quiet', '--', ...unique], { allowFailure: true });
+      throw new GitError('人设没有变化，未创建提交', { code: 'NO_CHANGES' });
+    }
+    const message = [
+      `persona: ${subjectFrom(userMessage)}`,
+      '',
+      '用户操作:',
+      cleanMessage(userMessage, 2000) || '（未记录）',
+      '',
+      `变更摘要: ${cleanMessage(summary, 300) || '修改人设'}`,
+      '提交者: MORPH 自动提交',
+    ].join('\n');
+    const commit = await run([
+      '-c', 'commit.gpgsign=false',
+      '-c', 'user.name=MORPH',
+      '-c', 'user.email=morph@local',
+      '-c', 'i18n.commitEncoding=UTF-8',
+      'commit',
+      '--no-verify',
+      '--cleanup=verbatim',
+      '-m', message,
+      '--',
+      ...unique,
+    ], { allowFailure: true, timeout: 30_000 });
+    if (commit.code !== 0) {
+      await run(['reset', '--quiet', '--', ...unique], { allowFailure: true });
+      throw new GitError('人设自动提交失败，修改未保存', {
+        code: 'COMMIT_FAILED',
+        stderr: String(commit.stderr || commit.stdout || '').slice(0, 2000),
+      });
+    }
+    const hash = await head();
+    return { hash, short: hash.slice(0, 7), message, paths: unique };
+  }
+
   async function statusPorcelain() {
     const { stdout } = await run(['status', '--porcelain=v1']);
     return stdout.trim();
@@ -270,6 +316,7 @@ export function createGit({ root, gitBin = 'git' }) {
     previousUiCommit,
     assetRels,
     commitUi,
+    commitPersona,
     statusPorcelain,
   };
 }

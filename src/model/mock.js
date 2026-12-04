@@ -91,21 +91,22 @@ function describeCurrent(ui) {
 function chatReply(text, ui) {
   const normalized = text.toLowerCase();
   if (/^(你好|您好|hi|hello|hey|嗨|哈喽)[！!。.~～\s]*$/i.test(normalized)) {
-    return '你好，我是 MORPH。直接告诉我你想让界面变成什么样，我会先生成预览，确认后应用并提交到 git。';
+    return '你好，我是翔小弟。直接告诉我你想让界面变成什么样，我会先生成预览，确认后应用并提交到 git。';
   }
   if (/谢谢|感谢|thanks|thank you/i.test(normalized)) {
     return '不客气。界面还可以继续改，随时说。';
   }
-  if (/你是谁|你是什么|能做什么|可以做什么|怎么用|帮助|help|功能/.test(normalized)) {
+  if (/你是谁|你是什么|能做什么|可以做什么|怎么用|帮助|help|功能|能干嘛/.test(normalized)) {
     return [
-      '我是 MORPH，一个界面可以被语言直接修改的对话应用。',
+      '我是翔小弟，一个智能agent，大肥鱼能干的活我都能干。',
+      '',
+      '你甚至可以让我改这个页面的所有内容——布局、背景、主题色、文字、头像、按钮，说一句话就行。',
       '',
       '- 改界面：「在画面正中间加一个圆形头像」「背景换成深色，主题色改成蓝色」',
       '- 撤销：「撤销刚才的改动」；恢复：「恢复默认界面」',
       '- 素材：可以上传图片，或用 https 外链',
       '',
       '所有改动都会先预览，确认后应用并自动产生一条 git 提交。',
-      '默认后端是零依赖的离线意图引擎；在 `.env` 中设置 `MODEL_PROVIDER=openai` 可接入任意 OpenAI-compatible 模型。',
     ].join('\n');
   }
   if (/当前界面|现在界面|界面状态|什么主题/.test(normalized)) {

@@ -77,8 +77,8 @@ export function createCliModel(config) {
   return {
     provider: 'cli',
     model: command.join(' '),
-    async plan({ messages, ui, attachments = [], validationErrors = [] }) {
-      const modelMessages = buildModelMessages({ messages, ui, attachments, validationErrors });
+    async plan({ messages, ui, attachments = [], validationErrors = [], persona = null, runtime = null }) {
+      const modelMessages = buildModelMessages({ messages, ui, attachments, validationErrors, persona, runtime });
       const prompt = modelMessages.map((message) => `### ${message.role}\n${message.content}`).join('\n\n');
       const output = await runCommand(command, prompt, config.timeoutMs);
       return normalizePlan(extractJson(output));

@@ -2,7 +2,7 @@
   "version": 1,
   "theme": {
     "mode": "light",
-    "accent": "#2563eb",
+    "accent": "#4f46e5",
     "background": "#f5f6fb",
     "surface": "#ffffff",
     "text": "#171923",
@@ -31,14 +31,6 @@
         "padding": 0,
         "maxWidth": 900,
         "children": [
-          {
-            "type": "avatar",
-            "id": "avatar",
-            "src": null,
-            "size": 96,
-            "shape": "circle",
-            "alt": "头像"
-          },
           {
             "type": "text",
             "id": "brand",

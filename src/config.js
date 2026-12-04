@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildAccounts } from './accounts.js';
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const APP_DIR = path.resolve(SRC_DIR, '..');
@@ -64,18 +65,12 @@ export async function buildConfig(overrides = {}) {
   await fsp.mkdir(dataDir, { recursive: true });
   await fsp.mkdir(uploadsDir, { recursive: true });
 
-  let password = overrides.password ?? process.env.APP_PASSWORD;
-  let generatedPassword = false;
-  if (!password) {
-    const passwordFile = path.join(dataDir, 'password.txt');
-    const existed = fs.existsSync(passwordFile);
-    password = await readOrCreate(passwordFile, generatePassword);
-    generatedPassword = !existed;
-  }
-  password = String(password);
-  if (password.length < 6 || password.length > 200) {
-    throw new Error('APP_PASSWORD 长度必须在 6–200 个字符之间');
-  }
+  const accounts = overrides.accounts ?? buildAccounts({
+    ...process.env,
+    APP_PASSWORD: undefined,
+    XIANG_PASSWORD: overrides.xiangPassword ?? process.env.XIANG_PASSWORD,
+    YOU_PASSWORD: overrides.youPassword ?? process.env.YOU_PASSWORD,
+  });
 
   const secretFile = path.join(dataDir, 'session-secret');
   let sessionSecret = overrides.sessionSecret ?? process.env.SESSION_SECRET;
@@ -100,8 +95,9 @@ export async function buildConfig(overrides = {}) {
     publicDir,
     host: overrides.host ?? process.env.HOST ?? '127.0.0.1',
     port: overrides.port ?? positiveInt(process.env.PORT, 3000),
-    password,
-    generatedPassword,
+    accounts,
+    deployPath: overrides.deployPath ?? process.env.DEPLOY_PATH ?? '/opt/morph',
+    publicUrl: (overrides.publicUrl ?? process.env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
     sessionSecret: String(sessionSecret),
     sessionTtlMs: positiveInt(process.env.SESSION_TTL_HOURS, 12) * 60 * 60 * 1000,
     cookieSecure: overrides.cookieSecure ?? process.env.COOKIE_SECURE === '1',

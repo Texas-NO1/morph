@@ -78,6 +78,7 @@ const FITS = ['cover', 'contain'];
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const ASSET_RE = /^\/assets\/uploads\/[a-f0-9]{64}\.(?:png|jpg|webp|gif)$/;
+const FIXED_AVATAR_RE = /^\/assets\/avatars\/[a-z0-9-]+\.(?:png|jpg|jpeg|webp)$/;
 const PLACEHOLDER = '/assets/placeholder-avatar.svg';
 const CONTROL_RE = /[\u0000-\u001f\u007f]/;
 const DANGEROUS_TEXT_RE = /<\s*\/?\s*[a-z!]|javascript\s*:|vbscript\s*:|data\s*:\s*(?:text\/html|image\/svg|application\/xhtml)|on(?:error|load|click|mouseover|focus)\s*=/i;
@@ -176,7 +177,7 @@ export function validateImageUrl(value, path, errors, { nullable = false } = {})
     errors.push({ path, message: '图片地址长度必须在 1–600 之间' });
     return null;
   }
-  if (url === PLACEHOLDER || ASSET_RE.test(url)) return url;
+  if (url === PLACEHOLDER || ASSET_RE.test(url) || FIXED_AVATAR_RE.test(url)) return url;
 
   let parsed;
   try {

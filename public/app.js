@@ -1,7 +1,7 @@
-import { renderMarkdown } from './markdown.js';
+import { escapeHtml, renderMarkdown } from './markdown.js';
 import { createRenderer } from './renderer.js';
 
-const SESSION_KEY = 'morph.messages.v1';
+const SESSION_PREFIX = 'morph.messages.v2';
 const MAX_ATTACHMENTS = 6;
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -14,6 +14,16 @@ const dom = {
   previewSummary: document.getElementById('preview-summary'),
   previewApply: document.getElementById('preview-apply'),
   previewDiscard: document.getElementById('preview-discard'),
+  personaModal: document.getElementById('persona-modal'),
+  personaName: document.getElementById('persona-name'),
+  personaAvatar: document.getElementById('persona-avatar'),
+  personaAvatarPreview: document.getElementById('persona-avatar-preview'),
+  personaAvatarFile: document.getElementById('persona-avatar-file'),
+  personaAvatarUpload: document.getElementById('persona-avatar-upload'),
+  personaUploadStatus: document.getElementById('persona-upload-status'),
+  personaBody: document.getElementById('persona-body'),
+  personaError: document.getElementById('persona-error'),
+  personaSave: document.getElementById('persona-save'),
   historyDrawer: document.getElementById('history-drawer'),
   historyBackdrop: document.getElementById('history-backdrop'),
   historyList: document.getElementById('history-list'),
@@ -26,7 +36,8 @@ const state = {
   hash: null,
   commit: null,
   modelLabel: 'MORPH ENGINE',
-  messages: loadSession(),
+  messages: [],
+  sessionKey: '',
   attachments: [],
   draft: '',
   busy: false,
@@ -37,6 +48,10 @@ const state = {
   suppressUiToastUntil: 0,
   els: null,
   streamMessage: null,
+  user: null,
+  persona: null,
+  deployPath: '',
+  publicUrl: '',
 };
 
 const renderer = createRenderer({
@@ -72,9 +87,10 @@ function toast(message, type = 'success', duration = 3800) {
   }, duration);
 }
 
-function loadSession() {
+function loadSession(key = state.sessionKey) {
+  if (!key) return [];
   try {
-    const parsed = JSON.parse(localStorage.getItem(SESSION_KEY) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((item) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
@@ -97,11 +113,12 @@ function loadSession() {
 }
 
 function saveSession() {
+  if (!state.sessionKey) return;
   try {
     const plain = state.messages.slice(-80).map(({ id, role, content, reasoning, attachments, time }) => ({
       id, role, content, reasoning, attachments, time,
     }));
-    localStorage.setItem(SESSION_KEY, JSON.stringify(plain));
+    localStorage.setItem(state.sessionKey, JSON.stringify(plain));
   } catch {
     // Quota or private mode: the conversation remains usable in memory.
   }
@@ -154,17 +171,24 @@ function scrollMessages(force = false) {
 function buildChat() {
   const shell = el('section', 'chat-shell');
   shell.setAttribute('aria-label', 'MORPH 对话');
+  const persona = state.persona || { name: '翔小弟', avatar: '/assets/avatars/xiangxiaodi.jpg' };
+  const personaName = escapeHtml(persona.name || '翔小弟');
+  const personaAvatar = escapeHtml(persona.avatar || '/assets/avatars/xiangxiaodi.jpg');
+  const userName = escapeHtml(state.user?.name || '你');
   shell.innerHTML = `
     <header class="chat-head">
       <div class="chat-identity">
-        <span class="chat-orb" aria-hidden="true">M</span>
+        <span class="chat-orb has-photo" aria-hidden="true"><img src="${personaAvatar}" alt=""></span>
         <div class="chat-identity-copy">
-          <strong>MORPH</strong>
+          <strong aria-label="${personaName}，当前用户 ${userName}">${personaName}<span class="chat-user-badge">${userName}</span></strong>
           <span id="chat-status">正在连接…</span>
         </div>
       </div>
       <div class="chat-actions">
         <span id="conn-dot" class="conn-dot" title="实时连接"></span>
+        <button class="icon-btn" type="button" data-chat-action="open-persona" title="编辑${personaName}的人设" aria-label="编辑人设">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 5.4L20 10.5l-5.9 2.1L12 18l-2.1-5.4L4 10.5l5.9-2.1L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+        </button>
         <button class="icon-btn" type="button" data-chat-action="new-chat" title="新对话" aria-label="新对话">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -183,7 +207,7 @@ function buildChat() {
         <button class="icon-btn" type="button" data-composer-action="attach" title="上传图片" aria-label="上传图片">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
         </button>
-        <textarea id="composer-input" rows="1" maxlength="12000" placeholder="说一句话，界面自己长出来…" aria-label="输入消息"></textarea>
+        <textarea id="composer-input" rows="1" maxlength="12000" placeholder="和${personaName}说一句话…" aria-label="输入消息"></textarea>
         <button id="send-btn" class="send-btn" type="button" title="发送" aria-label="发送" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 8 6 8-16-8z"/></svg>
         </button>
@@ -288,14 +312,36 @@ function updateComposerState() {
 
 /* ────────────────────────────── Messages ────────────────────────────── */
 
+function avatarNode(url, fallback, className) {
+  const span = el('span', className);
+  span.setAttribute('aria-hidden', 'true');
+  const letter = String(fallback || 'M').slice(0, 1);
+  if (url) {
+    const img = el('img');
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('error', () => {
+      span.classList.remove('has-photo');
+      span.replaceChildren(document.createTextNode(letter));
+    });
+    span.classList.add('has-photo');
+    span.append(img);
+  } else {
+    span.textContent = letter;
+  }
+  return span;
+}
+
 function messageElement(message) {
   const article = el('article', `msg ${message.role}${message.error ? ' is-error' : ''}`);
   article.dataset.msgId = message.id;
+  const persona = state.persona || { name: '翔小弟', avatar: '/assets/avatars/xiangxiaodi.jpg' };
 
   if (message.role === 'assistant') {
-    const avatar = el('span', 'msg-avatar', 'M');
-    avatar.setAttribute('aria-hidden', 'true');
-    article.append(avatar);
+    article.append(avatarNode(persona.avatar, persona.name, 'msg-avatar'));
+  } else {
+    article.append(avatarNode(state.user?.avatar, state.user?.name || '你', 'msg-avatar'));
   }
 
   const body = el('div', 'msg-body');
@@ -339,7 +385,7 @@ function messageElement(message) {
   body.append(bubble);
 
   const meta = el('div', 'msg-meta');
-  meta.append(el('span', '', message.role === 'user' ? '你' : 'MORPH'));
+  meta.append(el('span', '', message.role === 'user' ? (state.user?.name || '你') : persona.name));
   meta.append(el('span', '', formatTime(message.time)));
   body.append(meta);
 
@@ -361,10 +407,15 @@ function renderMessages() {
 
 function emptyState() {
   const wrap = el('div', 'empty-state');
-  const orb = el('span', 'empty-orb', 'M');
+  const persona = state.persona || { name: '翔小弟', avatar: '/assets/avatars/xiangxiaodi.jpg' };
+  const orb = el('span', 'empty-orb has-photo');
   orb.setAttribute('aria-hidden', 'true');
+  const img = el('img');
+  img.src = persona.avatar || '/assets/avatars/xiangxiaodi.jpg';
+  img.alt = '';
+  orb.append(img);
   const title = el('h3', '', '先聊两句，或者直接改造这个界面');
-  const copy = el('p', '', '试试说“在画面正中间加一个圆形头像”。改动会先出现在预览里，确认后立刻生效、持久保存，并自动提交到 git。');
+  const copy = el('p', '', `我是${persona.name || '翔小弟'}。试试说“在画面正中间加一个圆形头像”。改动会先出现在预览里，确认后立刻生效、持久保存，并自动提交到 git。`);
   const chips = el('div', 'chips');
   const examples = [
     '在画面正中间加一个圆形头像',
@@ -802,7 +853,108 @@ async function rollbackTo(commit, button) {
   }
 }
 
+/* ────────────────────────────── Persona editor ────────────────────────────── */
+
+function updatePersonaPreview() {
+  const url = dom.personaAvatar.value.trim() || '/assets/avatars/xiangxiaodi.jpg';
+  dom.personaAvatarPreview.src = url;
+}
+
+async function openPersona() {
+  dom.personaError.textContent = '';
+  dom.personaUploadStatus.textContent = '';
+  try {
+    const data = await api('/api/persona');
+    const persona = data.persona;
+    dom.personaName.value = persona.name;
+    dom.personaAvatar.value = persona.avatar;
+    dom.personaBody.value = persona.body;
+    updatePersonaPreview();
+    dom.personaModal.hidden = false;
+    dom.personaName.focus();
+    dom.personaName.select();
+  } catch (error) {
+    toast(`读取人设失败：${error.message}`, 'error', 5000);
+  }
+}
+
+function closePersona() {
+  dom.personaModal.hidden = true;
+}
+
+async function savePersona() {
+  dom.personaError.textContent = '';
+  dom.personaSave.disabled = true;
+  dom.personaSave.textContent = '保存中…';
+  try {
+    const result = await api('/api/persona', {
+      method: 'PUT',
+      body: {
+        name: dom.personaName.value.trim(),
+        avatar: dom.personaAvatar.value.trim(),
+        body: dom.personaBody.value,
+        userMessage: '更新翔小弟的人设',
+        summary: '修改翔小弟的名字、头像或人设 Markdown',
+      },
+    });
+    state.persona = result.persona;
+    closePersona();
+    if (state.ui) renderUi(state.ui);
+    toast(result.changed
+      ? `人设已保存并提交${result.commit ? `（${result.commit}）` : ''}`
+      : '人设没有变化');
+  } catch (error) {
+    dom.personaError.textContent = error.message;
+  } finally {
+    dom.personaSave.disabled = false;
+    dom.personaSave.textContent = '保存并提交';
+  }
+}
+
+async function uploadPersonaAvatar(file) {
+  if (!file) return;
+  if (!IMAGE_TYPES.includes(file.type)) {
+    dom.personaError.textContent = '只支持 PNG / JPEG / WebP / GIF 图片';
+    return;
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    dom.personaError.textContent = '图片不能超过 2 MB';
+    return;
+  }
+  dom.personaAvatarUpload.disabled = true;
+  dom.personaUploadStatus.textContent = '上传中…';
+  try {
+    const response = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': file.type },
+      body: file,
+      credentials: 'same-origin',
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || '上传失败');
+    dom.personaAvatar.value = data.url;
+    updatePersonaPreview();
+    dom.personaUploadStatus.textContent = '已上传，保存后生效';
+  } catch (error) {
+    dom.personaError.textContent = `头像上传失败：${error.message}`;
+    dom.personaUploadStatus.textContent = '';
+  } finally {
+    dom.personaAvatarUpload.disabled = false;
+    dom.personaAvatarFile.value = '';
+  }
+}
+
 /* ────────────────────────────── App shell ────────────────────────────── */
+
+function applySnapshot(snapshot) {
+  state.modelLabel = `${snapshot.model.provider} · ${snapshot.model.name}`;
+  state.hash = snapshot.hash;
+  state.commit = snapshot.commit;
+  state.user = snapshot.user || state.user;
+  state.persona = snapshot.persona || state.persona;
+  state.deployPath = snapshot.deployPath || '';
+  state.publicUrl = snapshot.publicUrl || '';
+}
 
 function renderUi(ui) {
   if (!ui) return;
@@ -810,14 +962,13 @@ function renderUi(ui) {
   renderer.render(ui, dom.root, { mountChat: buildChat });
   dom.root.hidden = false;
   if (dom.boot) dom.boot.hidden = true;
-  document.title = `${ui.theme.mode === 'dark' ? '深色' : '浅色'} · MORPH`;
+  const theme = ui.theme.mode === 'dark' ? '深色' : '浅色';
+  document.title = `${theme} · ${state.persona?.name || 'MORPH'}`;
 }
 
 async function refreshState() {
   const snapshot = await api('/api/state');
-  state.modelLabel = `${snapshot.model.provider} · ${snapshot.model.name}`;
-  state.hash = snapshot.hash;
-  state.commit = snapshot.commit;
+  applySnapshot(snapshot);
   renderUi(snapshot.ui);
 }
 
@@ -829,6 +980,18 @@ function connectEvents() {
   source.addEventListener('ready', () => setConnection(true));
   source.addEventListener('open', () => setConnection(true));
   source.addEventListener('error', () => setConnection(false));
+  source.addEventListener('persona', (event) => {
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data?.persona) return;
+    state.persona = data.persona;
+    if (state.ui) renderUi(state.ui);
+    toast(`${data.persona.name}的人设已更新${data.commit ? `（${data.commit}）` : ''}`);
+  });
   source.addEventListener('ui', (event) => {
     let data;
     try {
@@ -866,6 +1029,8 @@ function handleChatAction(action) {
     toast('已开始新对话');
   } else if (action === 'open-history') {
     openHistory();
+  } else if (action === 'open-persona') {
+    openPersona();
   } else if (action === 'logout') {
     fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => location.replace('/'));
   }
@@ -886,11 +1051,19 @@ dom.previewModal.querySelectorAll('[data-close-preview]').forEach((element) => {
 });
 dom.historyClose.addEventListener('click', closeHistory);
 dom.historyBackdrop.addEventListener('click', closeHistory);
+dom.personaSave.addEventListener('click', savePersona);
+dom.personaModal.querySelectorAll('[data-close-persona]').forEach((element) => {
+  element.addEventListener('click', closePersona);
+});
+dom.personaAvatar.addEventListener('input', updatePersonaPreview);
+dom.personaAvatarFile.addEventListener('change', () => uploadPersonaAvatar(dom.personaAvatarFile.files?.[0]));
+dom.personaAvatarUpload.addEventListener('click', () => dom.personaAvatarFile.click());
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (!dom.previewModal.hidden) closePreview({ discard: true });
   else if (!dom.historyDrawer.hidden) closeHistory();
+  else if (!dom.personaModal.hidden) closePersona();
 });
 
 window.addEventListener('beforeunload', () => {
@@ -900,9 +1073,9 @@ window.addEventListener('beforeunload', () => {
 async function boot() {
   try {
     const snapshot = await api('/api/state');
-    state.modelLabel = `${snapshot.model.provider} · ${snapshot.model.name}`;
-    state.hash = snapshot.hash;
-    state.commit = snapshot.commit;
+    applySnapshot(snapshot);
+    state.sessionKey = `${SESSION_PREFIX}.${state.user?.id || 'guest'}`;
+    state.messages = loadSession(state.sessionKey);
     renderUi(snapshot.ui);
     connectEvents();
   } catch (error) {

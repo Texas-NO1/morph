@@ -102,7 +102,7 @@ function summaryFromBody(body) {
   return match ? match[1].trim() : '';
 }
 
-export function createChatService({ store, model, pending, git, hub, config }) {
+export function createChatService({ store, model, pending, git, hub, config, personaStore = null }) {
   let mutationQueue = Promise.resolve();
 
   function serialize(task) {
@@ -130,14 +130,14 @@ export function createChatService({ store, model, pending, git, hub, config }) {
     };
   }
 
-  async function planWithRepair({ messages, ui, attachments, write }) {
+  async function planWithRepair({ messages, ui, attachments, write, persona, runtime }) {
     let validationErrors = [];
     let lastPlan = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (write.isClosed()) return null;
       let plan;
       try {
-        plan = await model.plan({ messages, ui, attachments, validationErrors });
+        plan = await model.plan({ messages, ui, attachments, validationErrors, persona, runtime });
       } catch (error) {
         if (attempt === 0 && retryable(error)) {
           validationErrors = [{ path: '$', message: error.message }];
@@ -225,7 +225,7 @@ export function createChatService({ store, model, pending, git, hub, config }) {
     return { saved, newCommit, target };
   }
 
-  async function streamChat({ messages: inputMessages, attachments: inputAttachments, res }) {
+  async function streamChat({ messages: inputMessages, attachments: inputAttachments, res, user = null }) {
     const write = sseWriter(res);
     write('status', { phase: 'connecting' });
     let messages;
@@ -277,7 +277,20 @@ export function createChatService({ store, model, pending, git, hub, config }) {
       }
 
       const base = await store.read();
-      const plan = await planWithRepair({ messages, ui: base.ui, attachments, write });
+      let persona = null;
+      if (personaStore) {
+        try {
+          persona = await personaStore.read();
+        } catch {
+          persona = null;
+        }
+      }
+      const runtime = {
+        deployPath: config.deployPath || '/opt/morph',
+        publicUrl: config.publicUrl || `http://${config.host}:${config.port}`,
+        userName: user?.name || '',
+      };
+      const plan = await planWithRepair({ messages, ui: base.ui, attachments, write, persona, runtime });
       if (!plan) {
         res.end();
         return;

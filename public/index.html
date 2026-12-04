@@ -43,6 +43,48 @@
     </section>
   </div>
 
+  <div id="persona-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-persona></div>
+    <section class="modal-card persona-card" role="dialog" aria-modal="true" aria-labelledby="persona-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">PERSONA · 翔小弟</p>
+          <h2 id="persona-title">编辑人设</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-persona aria-label="关闭人设编辑">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <p class="modal-note persona-note">名字、头像和 Markdown 人设都会写入 <code>persona/xiangxiaodi.md</code>，保存后自动提交到 git，并立即应用到所有页面。</p>
+      <div class="persona-form">
+        <div class="persona-identity">
+          <img id="persona-avatar-preview" class="persona-avatar" src="/assets/avatars/xiangxiaodi.jpg" alt="翔小弟头像">
+          <div class="persona-fields">
+            <label for="persona-name">名字</label>
+            <input id="persona-name" maxlength="24" autocomplete="off">
+            <label for="persona-avatar">头像地址</label>
+            <input id="persona-avatar" maxlength="600" autocomplete="off" spellcheck="false">
+            <div class="persona-upload-row">
+              <input id="persona-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              <button id="persona-avatar-upload" class="btn-ghost" type="button">上传新头像</button>
+              <span id="persona-upload-status" class="persona-upload-status"></span>
+            </div>
+          </div>
+        </div>
+        <label for="persona-body">人设 Markdown</label>
+        <textarea id="persona-body" rows="13" spellcheck="false"></textarea>
+        <p id="persona-error" class="form-error" role="alert"></p>
+      </div>
+      <footer class="modal-foot">
+        <p class="modal-note">问「你能干嘛」时，翔小弟必须原样说出你写的那句自我介绍。</p>
+        <div class="modal-actions">
+          <button class="btn-ghost" type="button" data-close-persona>取消</button>
+          <button id="persona-save" class="btn-primary" type="button">保存并提交</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
   <div id="history-backdrop" class="drawer-backdrop" hidden></div>
   <aside id="history-drawer" class="history-drawer" hidden aria-label="修改历史">
     <header class="drawer-head">
