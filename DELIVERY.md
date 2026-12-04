@@ -60,7 +60,9 @@ jp 生产验收（qodercli 1.1.106）：
 | 场景 | 结果 |
 | --- | --- |
 | 登录接口 / 状态接口 | 通过（翔哥身份、人设、模型 `qoder · qodercli`） |
+| 公网浏览器登录 / 默认界面 | 通过（Edge CDP，无 console 异常，三种头像均加载） |
 | “你能干嘛？” | 通过，原样返回“我是翔小弟，一个智能agent，大肥鱼能干的活我都能干。” |
+| “这个网页部署在哪个路径？” | 通过，qoder 从 runtime 回答 `/opt/morph` |
 | “在画面正中间加一个圆形头像” → 预览 → 应用 | 通过，commit `1fddf79`，只改 `ui.json` |
 | git 自动提交 / 工作区 | 通过，提交信息保留用户原话 |
 
@@ -105,7 +107,7 @@ d5ed204 feat: MORPH 可自改界面的 AI 对话应用
 ## 免费域名 / Cloudflare 结论
 
 - **免费主机名**：`sslip.io` / `nip.io` 可以把公网 IP 变成免费域名，例如 `8-211-179-165.sslip.io`；它只是 DNS 映射，不需要注册。
-- **HTTPS**：Let's Encrypt 已给该域名签好证书，nginx 也配置了 443；但阿里云安全组没有放行 443，所以公网访问超时。放行 443 后即可直接使用 `https://8-211-179-165.sslip.io`。
+- **HTTPS**：Let's Encrypt 已给该域名签好证书，但云服务器安全组没有放行 443，公网访问会超时；当前 nginx 仅启用 80。放行 443 后恢复 443 server 配置即可直接使用 `https://8-211-179-165.sslip.io`。
 - **Cloudflare**：免费套餐的 DNS/CDN/Tunnel 都可用，但自定义域名需要自己拥有一个域名（域名本身要付费）；`*.pages.dev` 只适合静态站，不适合这个 Node 服务。
 - **localhost.run / Cloudflare Quick Tunnel**：无需账号即可获得临时 HTTPS 地址，适合演示；地址会变化，免费线路可能限速。
 - 结论：**能免费拿到临时 HTTPS 网址；想要稳定、可记忆的域名，建议买一个便宜域名（约 $10/年）接到 Cloudflare，再配 Tunnel 或放行 443。**

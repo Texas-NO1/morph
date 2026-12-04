@@ -76,3 +76,4 @@ form.addEventListener('submit', async (event) => {
 });
 
 selectAccount(cards[0]);
+form.dataset.ready = '1';
